@@ -124,14 +124,12 @@ MIT
 This component surfaces the live status of **NeuraCell-X®**, the *patent-pending* AI Neural
 Control System built into the Ambientika MQTT Bridge:
 
-- **Radon protection (highest priority):** when the radon meter alarms, every unit
-  switches to supply / Intake mode at fan **Stufe 1** — a gentle fresh-air overpressure
-  that actively slows radon ingress.
+- **Radon protection:** when the radon meter alarms, NeuraCell-X® takes over the fans and
+  controls them so that a slight overpressure builds up in the room.
 - **Dew-point control (Taupunktsteuerung):** when ventilating would raise indoor
   humidity, the units switch **off**; when conditions are favourable again, ventilation
   is released.
-- Radon **overrides** the dew-point block, and every device is restored to the **exact**
-  mode it had before once all protections clear.
+- Once all protections clear, NeuraCell-X® returns to normal control.
 
 **Exposed as a `NeuraCell-X` accessory** with two occupancy sensors: *Radon Protection* (detected = active) and *Dew-Point Block* (detected = ventilation blocked).
 
