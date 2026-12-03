@@ -125,7 +125,7 @@ This component surfaces the live status of **NeuraCell-X®**, the *patent-pendin
 Control System built into the Ambientika MQTT Bridge:
 
 - **Radon protection:** when the radon meter alarms, NeuraCell-X® takes over the fans and
-  controls them so that a slight overpressure builds up in the room.
+  controls them so that an overpressure zone builds up in the room.
 - **Dew-point control (Taupunktsteuerung):** when ventilating would raise indoor
   humidity, the units switch **off**; when conditions are favourable again, ventilation
   is released.

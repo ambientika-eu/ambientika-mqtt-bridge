@@ -118,7 +118,7 @@ Create MQTT subscriptions in the Loxone MQTT extension and extract the JSON fiel
 
 | Field | Loxone Virtual Input | JSON field | Notes |
 |-------|----------------------|-----------|-------|
-| Radon Protection Active | Digital | `radon_protection` | ON = units in fresh-air overpressure (Zuluft, Stufe 1) |
+| Radon Protection Active | Digital | `radon_protection` | ON = NeuraCell-X radon protection active (overpressure zone) |
 | Dew-Point Block | Digital | `dewpoint_block` | ON = ventilation paused (air too humid) |
 | Radon Level | Number (Bq/m3) | `radon` | current radon concentration |
 | Dew Point Indoor | Number (C) | `indoor_dew_point` | |
