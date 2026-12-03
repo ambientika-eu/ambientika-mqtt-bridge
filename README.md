@@ -23,7 +23,7 @@
   <img alt="TUV" src="https://img.shields.io/badge/hardware-T%C3%9CV%20gepr%C3%BCft-4caf50">
 </p>
 
-> **When radon rises**, NeuraCell-X® takes over the fans and controls them so that a slight overpressure builds up in the room. **When the outside air is too humid to ventilate**, the units pause so no moisture is drawn in. **When conditions are safe again**, NeuraCell-X® returns to normal control &mdash; automatically.
+> **When radon rises**, NeuraCell-X® takes over the fans and controls them so that an overpressure zone builds up in the room. **When the outside air is too humid to ventilate**, the units pause so no moisture is drawn in. **When conditions are safe again**, NeuraCell-X® returns to normal control &mdash; automatically.
 
 ---
 
@@ -99,7 +99,7 @@ Ambientika Device (WiFi)
 **NeuraCell-X&reg;** is the AI Neural Control System built into the bridge. It couples the
 Ambientika radon meter and dew-point control (Taupunktsteuerung) with your ventilation units:
 
-- **Radon protection:** radon alarm &rarr; NeuraCell-X® takes over the fans and controls them so that a slight overpressure builds up in the room.
+- **Radon protection:** radon alarm &rarr; NeuraCell-X® takes over the fans and controls them so that an overpressure zone builds up in the room.
 - **Dew-point control:** ventilating would raise indoor humidity &rarr; units switch **off**; conditions favourable again &rarr; ventilation released.
 - **Exact restore:** when all protections clear, every unit returns to the exact mode it had before. A unit caught in its 20-minute **timed extraction** (`TimedExpulsion`) returns to the mode that extraction would have returned to (the unit's `last_operating_mode`), since 1.4.37 - not to the extraction itself, which would run again and then leave the unit in the protection mode.
 - **Radon first, dew point scoped:** radon protection always covers every unit and overrides the dew-point block. When radon clears while the dew-point block (e.g. limited to the basement units via `dewpoint_block_devices`) is still active, all other units return to their own mode right away. A radon value (`radon_topic`) and an explicit alarm (`radon_alarm_topic`) are combined: either one keeps radon protection on.
