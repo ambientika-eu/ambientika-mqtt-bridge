@@ -1,7 +1,8 @@
 name: ioBroker adapter test
 
 # test:    package checks and the adapter in a real js-controller against a
-#          broker that plays the bridge (Node 20 and 22).
+#          broker that plays the bridge (Node 22, which the test library needs;
+#          what the adapter itself asks for stays in its package.json).
 # system:  the whole chain with real processes - cloud stand-in (sim/fake_cloud.py),
 #          bridge.py, Mosquitto, adapter in js-controller 7.2.5 - and the adapter
 #          alone against anything that can turn up on a broker.
@@ -32,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [20, 22]
+        node: [22]
     defaults:
       run:
         working-directory: iobroker-adapter

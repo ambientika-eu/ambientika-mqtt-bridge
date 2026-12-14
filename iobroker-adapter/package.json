@@ -38,7 +38,7 @@
     "mqtt": "^5.10.0"
   },
   "devDependencies": {
-    "@iobroker/testing": "^5.1.1",
+    "@iobroker/testing": "^6.3.4",
     "aedes": "^0.51.3",
     "chai": "^4.5.0",
     "mocha": "^10.8.2"

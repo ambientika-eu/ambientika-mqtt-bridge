@@ -60,7 +60,16 @@ function db(harness) {
             const res = await harness.objects.getObjectListAsync({ startkey: `${NS}.`, endkey: `${NS}.香` });
             return res.rows.map(r => r.value).filter(Boolean);
         },
-        config: native => harness.changeAdapterConfig('ambientika', { native }),
+        // Written straight to the instance object: the tests decide themselves how a setting is stored
+        // (changeAdapterConfig of @iobroker/testing 6 encrypts the fields of encryptedNative on its own,
+        // a password the test has already encrypted would be encrypted twice).
+        config: async native => {
+            const id = `system.adapter.${NS}`;
+            const obj = await harness.objects.getObjectAsync(id);
+            obj.native = { ...obj.native, ...native };
+            if (harness.objects.setObjectAsync) await harness.objects.setObjectAsync(id, obj);
+            else await harness.objects.setObject(id, obj);
+        },
     };
 }
 
