@@ -56,7 +56,7 @@ cp config.example.yaml config.yaml
 docker compose up -d
 ```
 
-This starts the published image [`ghcr.io/ambientika-eu/ambientika-mqtt-bridge`](https://github.com/ambientika-eu/ambientika-mqtt-bridge/pkgs/container/ambientika-mqtt-bridge) (amd64 and arm64) together with a Mosquitto broker. To update, run `docker compose pull` and then `docker compose up -d`; `docker compose up -d --build` builds the image from this folder instead.
+This starts the published image [`ghcr.io/ambientika-eu/ambientika-mqtt-bridge`](https://github.com/ambientika-eu/ambientika-mqtt-bridge/pkgs/container/ambientika-mqtt-bridge) (amd64 and arm64) together with a Mosquitto broker. To update, run `docker compose pull` and then `docker compose up -d`; `docker compose up -d --build` builds the image from this folder instead. To bring the files of this folder up to date as well (compose file, examples), run `git pull --rebase --autostash` first: it keeps your own changes and also works when a plain `git pull` stops with "divergent branches".
 
 The compose file brings its own Mosquitto broker on port 1883, which accepts connections without user name and password - meant for a home network you trust. If you already run a broker, start the bridge alone instead (no repository needed):
 
