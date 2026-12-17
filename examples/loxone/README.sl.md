@@ -204,7 +204,7 @@ Vse v teh navodilih deluje tudi **povsem brez oblaka Ambientika**, neodvisno od 
 1. Naprave enkrat nastavite v aplikaciji Ambientika, vključno z območji ter napravami Master in Slave.
 2. V mapi Local App ustvarite datoteko `.env` iz `env.local.example.txt` in dodajte to vrstico: `HA_DISCOVERY_PROFILE=addon`
 3. Ustavite MQTT Bridge in namesto njega zaženite Local App v lokalnem načinu: `docker compose -f docker-compose.local.yml up -d --build`
-4. Naprave preusmerite na domači strežnik, kot je opisano tukaj: [Lokalni način brez strežnika (v angleščini)](https://github.com/ambientika-eu/ambientika-local-app/blob/main/README_LOCAL_CLOUDLESS.md)
+4. Naprave preusmerite na domači strežnik, kot je opisano tukaj: [Lokalni način delovanja brez strežnika](https://github.com/ambientika-eu/ambientika-local-app/blob/main/docs/README_LOCAL_CLOUDLESS.sl.md)
 
 Lokalni bridge nato uporablja iste teme, vrednosti in ukaze kot v teh navodilih. Razlike so tri:
 
