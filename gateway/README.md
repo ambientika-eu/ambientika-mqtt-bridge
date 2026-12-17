@@ -37,6 +37,15 @@ docker compose --profile gateway up -d --build
 Then open `http://<your server>:8099`. Use the address of the server in your network there, not `localhost`: the
 address you open the page with is the one written into the Loxone templates.
 
+The image is published as `ghcr.io/ambientika-eu/ambientika-gateway` (amd64 and arm64); `--build` builds it from this
+folder instead. If the bridge and a broker already run, start the gateway alone (no repository needed):
+
+```bash
+docker run -d --name ambientika-gateway --restart unless-stopped -p 8099:8099 \
+  -e MQTT_HOST=192.168.1.10 -v ambientika_gateway_data:/data \
+  ghcr.io/ambientika-eu/ambientika-gateway:latest
+```
+
 Without Docker: `pip install -r gateway/requirements.txt`, then `MQTT_HOST=<broker> python gateway/ambientika_gateway.py`.
 
 ## Loxone
