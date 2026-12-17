@@ -36,7 +36,7 @@
 | **Google Home** | Homebridge plugin | `homebridge-plugin/` | ✅ Ready |
 | **Amazon Alexa** | Homebridge plugin | `homebridge-plugin/` | ✅ Ready |
 | **Node-RED** | Example flow | `examples/node-red/` | ✅ Ready |
-| **Loxone** | Guide for the MQTT plugin of Loxone Config | `examples/loxone/` | ✅ Ready |
+| **Loxone** | Guide for the MQTT plugin of Loxone Config (12 languages) | `examples/loxone/` | ✅ Ready |
 | **ioBroker** | Native adapter | own repository: [ioBroker.ambientika](https://github.com/ambientika-eu/ioBroker.ambientika) | ✅ Ready |
 | **Matter** (Apple Home, Google Home, Alexa, SmartThings) | Matterbridge plugin | own repository: [matterbridge-ambientika](https://github.com/ambientika-eu/matterbridge-ambientika) | separate project, works without this bridge |
 | **NeuraCell-X®** | Radon + dew-point protection (all platforms) | *built-in* | ✅ Ready |
@@ -149,7 +149,7 @@ See [`examples/home-assistant-schlafetage/README.md`](examples/home-assistant-sc
 See [`examples/node-red/README.md`](examples/node-red/README.md)
 
 ### Loxone
-See [`examples/loxone/README.md`](examples/loxone/README.md)
+See [`examples/loxone/README.md`](examples/loxone/README.md) - in [EN](examples/loxone/README.md) · [DE](examples/loxone/README.de.md) · [IT](examples/loxone/README.it.md) · [FR](examples/loxone/README.fr.md) · [ES](examples/loxone/README.es.md) · [NL](examples/loxone/README.nl.md) · [PL](examples/loxone/README.pl.md) · [PT](examples/loxone/README.pt.md) · [SV](examples/loxone/README.sv.md) · [DA](examples/loxone/README.da.md) · [CS](examples/loxone/README.cs.md) · [SL](examples/loxone/README.sl.md). Also covers operation without the cloud, with the [Ambientika Local App](https://github.com/ambientika-eu/ambientika-local-app).
 
 ### ioBroker
 See [ioBroker.ambientika](https://github.com/ambientika-eu/ioBroker.ambientika). From version 2 the adapter has its own repository and reads the units directly from the Ambientika cloud. Its connection type *Ambientika MQTT Bridge* reads this bridge as before, including the NeuraCell-X® states.

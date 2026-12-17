@@ -1,3 +1,5 @@
+🌐 **EN** · [DE](README.de.md) · [IT](README.it.md) · [FR](README.fr.md) · [ES](README.es.md) · [NL](README.nl.md) · [PL](README.pl.md) · [PT](README.pt.md) · [SV](README.sv.md) · [DA](README.da.md) · [CS](README.cs.md) · [SL](README.sl.md)
+
 <p align="center">
   <img src="neuracell-x-logo.png" alt="NeuraCell-X (patent-pending)" width="420">
 </p>
@@ -28,12 +30,12 @@ MQTT broker             (e.g. Mosquitto, can run on the same machine)
 Loxone Miniserver       (MQTT plugin)
 ```
 
-The bridge reads and controls the units through the Ambientika cloud, so it needs internet access. No cables to the units are required.
+The bridge reads and controls the units through the Ambientika cloud, so it needs internet access. No cables to the units are required. It also works entirely without the cloud, see [Without the cloud](#local).
 
 ## Prerequisites
 
 1. The units are **set up in the Ambientika app** and work there.
-2. The **Ambientika MQTT Bridge** and an **MQTT broker** are running - see the Quick Start in the [main README](../../README.md). The compose file there starts both.
+2. The **Ambientika MQTT Bridge** and an **MQTT broker** are running, see the Quick Start in the [main README](../../README.md). The compose file there starts both.
 3. A **Loxone Miniserver that supports the MQTT plugin**. The Miniserver Gen. 1 does not, see the [Loxone documentation](https://www.loxone.com/enen/kb/mqtt/).
 4. A version of **Loxone Config** that contains the MQTT plugin.
 
@@ -84,7 +86,7 @@ It delivers a text like this (shortened):
 
 Connect the subscription to the text input **T** of a **Command Recognition** block, one block per value. Enter this pattern in its properties:
 
-| Value | Command recognition | Result |
+| Value | Command Recognition | Result |
 |-------|---------------------|--------|
 | Temperature | `\i"temperature": \i\v` | °C |
 | Humidity | `\i"humidity": \i\v` | % |
@@ -123,7 +125,7 @@ Evaluate the text with a Status block (I1 `==` `online`).
 
 Create a **Publish** under the plugin for each command:
 
-| Object | Topic | Accepted texts |
+| Command | Topic | Accepted texts |
 |--------|-------|----------------|
 | Operating mode | `ambientika/<serial>/set/operating_mode` | see the table below |
 | Fan speed | `ambientika/<serial>/set/fan_speed` | `Low`, `Medium`, `High` |
@@ -186,7 +188,7 @@ The unit extracts for 20 minutes and then returns to its previous mode by itself
 **Night and day**
 
     [Night] -> [Status: "Night"] -> [Publish .../set/operating_mode]
-    [Day]   -> [Status: "Smart"] -> [Publish .../set/operating_mode]
+    [Day] -> [Status: "Smart"] -> [Publish .../set/operating_mode]
 
 **Filter maintenance as a notification**
 
@@ -196,9 +198,27 @@ Please do not connect received values straight back to a Publish of the same uni
 
 ---
 
-## NeuraCell-X&reg; Radon Protection (patent-pending)
+<a id="local"></a>
+## Without the cloud (for power users)
 
-With an Ambientika radon meter or the Taupunktsteuerung (dew-point controller), NeuraCell-X&reg; publishes its status as JSON. Create a **Subscription** with the topic `ambientika/neuracell/state`:
+Everything in this guide also works **entirely without the Ambientika cloud**, independently of our servers: with the [Ambientika Local App](https://github.com/ambientika-eu/ambientika-local-app) in its local mode. The units then talk directly to your home server.
+
+1. Set up the units once in the Ambientika app, including zones, Master and Slave.
+2. Create the file `.env` from `env.local.example.txt` in the folder of the Local App and add this line: `HA_DISCOVERY_PROFILE=addon`
+3. Stop the MQTT Bridge and start the Local App in local mode instead: `docker compose -f docker-compose.local.yml up -d --build`
+4. Redirect the units to your home server, as described here: [Local operating mode without the server](https://github.com/ambientika-eu/ambientika-local-app/blob/main/README_LOCAL_CLOUDLESS.md)
+
+The local bridge then uses the same topics, values and commands as in this guide. There are three differences:
+
+- Send mode and fan speed separately; the combined JSON command is not available.
+- The NeuraCell-X&reg; status is on this topic, without the field `override_active`: `ambientika/neuracell/addon_state`
+- The units receive no outdoor weather data from the server.
+
+---
+
+## NeuraCell-X&reg;
+
+With an Ambientika radon meter or the Taupunktsteuerung (dew-point controller), NeuraCell-X&reg; (patent pending) publishes its status as JSON. Create a **Subscription** with the topic `ambientika/neuracell/state`:
 
 | Value | Block | Pattern or condition |
 |-------|-------|----------------------|
@@ -219,7 +239,7 @@ While radon protection is active, NeuraCell-X&reg; controls the fans so that an 
 
 - **Delay:** the bridge reads the units every 30 seconds (`POLL_INTERVAL`), and Loxone evaluates a subscription every 2 seconds at most. A change made in the app therefore appears in Loxone after a short while.
 - **No retained commands:** the broker would deliver a retained command again at every start of the bridge. Leave *retain* off for the topics under `/set`.
-- **Names in Loxone Config** can differ slightly between versions and languages (German: *Netzwerkperipherie*, *Befehlserkennung*).
+- **Names in Loxone Config** can differ slightly between versions and languages.
 
 ## Troubleshooting
 
@@ -239,6 +259,4 @@ mosquitto_sub -h 192.168.1.100 -v -t 'ambientika/#'
 
 ---
 
-## Full MQTT topic reference
-
-See the [main README](../../README.md#mqtt-topics) for all topics, values and settings.
+All topics, values and settings: [main README](../../README.md#mqtt-topics)
