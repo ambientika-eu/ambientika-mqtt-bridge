@@ -29,6 +29,8 @@ services:
   # --build"; its page is then at http://<this server>:8099
   ambientika-gateway:
     profiles: ["gateway"]
+    # The published image (amd64 and arm64); "--build" builds it from ./gateway instead.
+    image: ghcr.io/ambientika-eu/ambientika-gateway:latest
     build: ./gateway
     restart: unless-stopped
     ports:
