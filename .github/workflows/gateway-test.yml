@@ -1,0 +1,152 @@
+name: Gateway test (Loxone, openHAB, KNX)
+
+# Tests the Ambientika Gateway (gateway/):
+#  * unit tests of values, commands, the Loxone templates, the openHAB files
+#    and the KNX group addresses,
+#  * the system test: the gateway as a real process next to the real bridge, a
+#    real Mosquitto and the stand-in for the Ambientika cloud - every input
+#    and output of the Loxone template, the openHAB files, the login, and the
+#    KNX interface against a second KNX stack over KNXnet/IP routing,
+#  * the Docker image: built for amd64 and arm64 and started next to a broker.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "gateway/**"
+      - "bridge.py"
+      - "requirements.txt"
+      - "test_system_sim.py"
+      - "sim/**"
+      - "docker-compose.yaml"
+      - ".github/workflows/gateway-test.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "gateway/**"
+      - "bridge.py"
+      - "requirements.txt"
+      - "test_system_sim.py"
+      - "sim/**"
+      - "docker-compose.yaml"
+      - ".github/workflows/gateway-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit and system test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r gateway/requirements.txt
+
+      - name: Unit tests
+        working-directory: gateway
+        run: python -m unittest -v
+
+      - name: Install Mosquitto
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mosquitto
+          sudo systemctl stop mosquitto || true
+          # Ubuntu confines /usr/sbin/mosquitto to /etc/mosquitto and its data
+          # folders; the test starts brokers with their own configuration.
+          sudo cp /usr/sbin/mosquitto /usr/local/bin/mosquitto-test
+          echo "SIM_MOSQUITTO=/usr/local/bin/mosquitto-test" >> "$GITHUB_ENV"
+
+      - name: System test (bridge, cloud stand-in, broker, gateway, KNX)
+        run: python gateway/test_gateway_system.py --knx
+
+  image:
+    name: Docker image (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up QEMU
+        if: matrix.platform != 'linux/amd64'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: gateway
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: ambientika-gateway:ci
+
+      - name: Start next to a broker and open its page
+        run: |
+          set -euo pipefail
+          docker network create gwtest
+          docker run -d --name mosquitto --network gwtest eclipse-mosquitto:2 mosquitto -c /mosquitto-no-auth.conf
+          docker run -d --name gateway --network gwtest --platform ${{ matrix.platform }} -p 8099:8099 \
+            -e MQTT_HOST=mosquitto -e KNX_ENABLED=true -e KNX_GATEWAY_IP=192.0.2.1 ambientika-gateway:ci
+          for i in $(seq 1 60); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8099/health)" = "200" ]; then break; fi
+            sleep 2
+          done
+          docker logs gateway
+          curl -sf http://127.0.0.1:8099/health
+          curl -sf "http://127.0.0.1:8099/?lang=de" | grep -q "Ambientika Gateway"
+          # a unit appears on the page with its room name, and its templates are served
+          docker exec mosquitto mosquitto_pub -r -t homeassistant/button/A0B1C2D3E402_reset_filter/config \
+            -m '{"device":{"identifiers":["A0B1C2D3E402"],"name":"Flur"}}'
+          docker exec mosquitto mosquitto_pub -t ambientika/A0B1C2D3E402/state \
+            -m '{"operating_mode":"Smart","fan_speed":"Medium","temperature":21.5,"humidity":55,"device_role":"Master"}'
+          sleep 3
+          curl -sf http://127.0.0.1:8099/loxone/A0B1C2D3E402/state | tee /dev/stderr | grep -q "temp=21.5"
+          curl -sf http://127.0.0.1:8099/loxone/A0B1C2D3E402/VI.xml | grep -q 'Title="Ambientika Flur"'
+          curl -sf http://127.0.0.1:8099/openhab/ambientika.things | grep -q "Thing topic A0B1C2D3E402"
+          # KNX is switched on with an interface that does not exist: the gateway keeps running
+          curl -sf http://127.0.0.1:8099/knx/ambientika-ets.csv | grep -q "5/0/8"
+          docker stop -t 20 gateway
+          test "$(docker inspect -f '{{.State.ExitCode}}' gateway)" = "0"
+          docker logs gateway 2>&1 | grep -q "Stopping"
+
+  compose:
+    name: docker-compose.yaml, profile gateway
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Start the gateway and the bundled broker
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          docker compose --profile gateway up -d --build ambientika-gateway mosquitto
+          for i in $(seq 1 60); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8099/health)" = "200" ]; then break; fi
+            sleep 2
+          done
+          docker compose --profile gateway logs
+          # 200 = the gateway reached the bundled Mosquitto
+          curl -sf http://127.0.0.1:8099/health
+          # the broker is reachable from the home network (published port), as the guides say
+          docker run --rm --network host eclipse-mosquitto:2 mosquitto_pub -h 127.0.0.1 -t ambientika/A0B1C2D3E402/state \
+            -m '{"operating_mode":"Night","fan_speed":"Low","temperature":20,"humidity":50,"device_role":"Master"}'
+          sleep 3
+          curl -sf http://127.0.0.1:8099/loxone/A0B1C2D3E402/state | grep -q "operating_mode=3"
+          docker compose --profile gateway down

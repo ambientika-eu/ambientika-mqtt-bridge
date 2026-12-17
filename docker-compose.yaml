@@ -24,8 +24,43 @@ services:
     depends_on:
       - mosquitto
 
+  # Optional: ready-made connections for Loxone, openHAB and KNX (see
+  # gateway/README.md). Started with "docker compose --profile gateway up -d
+  # --build"; its page is then at http://<this server>:8099
+  ambientika-gateway:
+    profiles: ["gateway"]
+    build: ./gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-8099}:8099"
+    environment:
+      - MQTT_HOST=${MQTT_HOST:-mosquitto}
+      - MQTT_PORT=${MQTT_PORT:-1883}
+      - MQTT_USER=${MQTT_USER:-}
+      - MQTT_PASSWORD=${MQTT_PASSWORD:-}
+      - HTTP_USER=${GATEWAY_USER:-}
+      - HTTP_PASSWORD=${GATEWAY_PASSWORD:-}
+      - PUBLIC_URL=${GATEWAY_PUBLIC_URL:-}
+      - KNX_ENABLED=${KNX_ENABLED:-false}
+      - KNX_GATEWAY_IP=${KNX_GATEWAY_IP:-}
+      - KNX_GATEWAY_PORT=${KNX_GATEWAY_PORT:-3671}
+      - KNX_CONNECTION=${KNX_CONNECTION:-}
+      # true: the KNX interface answers to the address it received the request
+      # from - needed in this Docker network, where the gateway is behind NAT
+      - KNX_ROUTE_BACK=${KNX_ROUTE_BACK:-true}
+      - KNX_MAIN_GROUP=${KNX_MAIN_GROUP:-5}
+      - KNX_FIRST_MIDDLE_GROUP=${KNX_FIRST_MIDDLE_GROUP:-0}
+    volumes:
+      - gateway_data:/data
+    depends_on:
+      - mosquitto
+
   mosquitto:
     image: eclipse-mosquitto:2
+    # Without a listener Mosquitto 2 only accepts connections from inside its
+    # own container. This configuration file of the image opens port 1883
+    # without user name and password - for your home network only.
+    command: mosquitto -c /mosquitto-no-auth.conf
     restart: unless-stopped
     ports:
       - "1883:1883"
@@ -35,5 +70,6 @@ services:
 
 volumes:
   bridge_data:
+  gateway_data:
   mosquitto_data:
   mosquitto_log:

@@ -10,6 +10,12 @@
 
 Denne vejledning viser, hvordan du forbinder Ambientika SMART og OFFICE med en **Loxone Miniserver** via [Ambientika MQTT Bridge](../../README.md) og MQTT-pluginet i Loxone Config.
 
+## Den hurtige vej: færdige skabeloner
+
+[Ambientika Gateway](../../gateway/README.md) laver skabelonerne til Loxone Config til dine enheder: virtuelle HTTP-indgange til alle værdier og virtuelle udgange til alle kommandoer, med adressen allerede udfyldt. Du importerer to filer pr. enhed. Det virker med enhver Miniserver, også uden MQTT-pluginet og uden dets grænse på 16 abonnementer.
+
+Start den med `docker compose --profile gateway up -d --build`, åbn `http://<server>:8099`, og hent skabelonerne dér. Resten af denne vejledning beskriver den manuelle vej med MQTT-pluginet.
+
 ## Opbygning
 
 ```

@@ -12,6 +12,12 @@ This guide explains how to connect Ambientika SMART and OFFICE units to a **Loxo
 
 > **If you used an earlier version of this guide:** the topics it listed for single values (such as `.../humidity` or `.../filter_alarm`) and the modes `ManualLow`, `ManualMedium`, `ManualHigh`, `Standby`, `Away` and `Boost` do not exist. The bridge publishes all values of a unit together, as one JSON message on `ambientika/<serial>/state`. Please set up the inputs and outputs as described below.
 
+## The fast way: ready-made templates
+
+The [Ambientika Gateway](../../gateway/README.md) generates the templates for Loxone Config for your units: Virtual HTTP Inputs for all values and Virtual Outputs for all commands, with the address already filled in. You import two files per unit. It works with every Miniserver, also without the MQTT plugin, and without its limit of 16 subscriptions.
+
+Start it with `docker compose --profile gateway up -d --build`, open `http://<server>:8099` and download the templates there. The rest of this guide describes the manual way with the MQTT plugin.
+
 ## Architecture
 
 ```
