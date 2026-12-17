@@ -36,7 +36,7 @@
 | **Google Home** | Homebridge plugin | `homebridge-plugin/` | ✅ Ready |
 | **Amazon Alexa** | Homebridge plugin | `homebridge-plugin/` | ✅ Ready |
 | **Node-RED** | Example flow | `examples/node-red/` | ✅ Ready |
-| **Loxone** | MQTT Virtual I/O guide | `examples/loxone/` | ✅ Ready |
+| **Loxone** | Guide for the MQTT plugin of Loxone Config | `examples/loxone/` | ✅ Ready |
 | **ioBroker** | Native adapter | own repository: [ioBroker.ambientika](https://github.com/ambientika-eu/ioBroker.ambientika) | ✅ Ready |
 | **Matter** (Apple Home, Google Home, Alexa, SmartThings) | Matterbridge plugin | own repository: [matterbridge-ambientika](https://github.com/ambientika-eu/matterbridge-ambientika) | separate project, works without this bridge |
 | **NeuraCell-X®** | Radon + dew-point protection (all platforms) | *built-in* | ✅ Ready |

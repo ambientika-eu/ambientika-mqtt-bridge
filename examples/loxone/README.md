@@ -6,224 +6,239 @@
 
 # Ambientika – Loxone Integration Guide
 
-This guide explains how to integrate Ambientika ventilation units into a **Loxone Miniserver** using the [Ambientika MQTT Bridge](../../README.md) and the Loxone MQTT extension.
+This guide explains how to connect Ambientika SMART and OFFICE units to a **Loxone Miniserver** using the [Ambientika MQTT Bridge](../../README.md) and the MQTT plugin of Loxone Config.
+
+> **If you used an earlier version of this guide:** the topics it listed for single values (such as `.../humidity` or `.../filter_alarm`) and the modes `ManualLow`, `ManualMedium`, `ManualHigh`, `Standby`, `Away` and `Boost` do not exist. The bridge publishes all values of a unit together, as one JSON message on `ambientika/<serial>/state`. Please set up the inputs and outputs as described below.
 
 ## Architecture
 
 ```
-Ambientika Cloud API
+Ambientika units (Wi-Fi)
         |
         v
-Ambientika MQTT Bridge  (runs on Raspberry Pi / NAS / Home Server)
+Ambientika cloud
         |
         v
-   MQTT Broker  (e.g. Mosquitto)
+Ambientika MQTT Bridge  (Raspberry Pi / NAS / home server, always on)
         |
         v
-  Loxone Miniserver  (MQTT Virtual Inputs / Outputs)
+MQTT broker             (e.g. Mosquitto, can run on the same machine)
+        |
+        v
+Loxone Miniserver       (MQTT plugin)
 ```
+
+The bridge reads and controls the units through the Ambientika cloud, so it needs internet access. No cables to the units are required.
 
 ## Prerequisites
 
-1. **Ambientika MQTT Bridge** running - see [main README](../../README.md)
-2. **Loxone Miniserver Gen 2** (or Miniserver Go) with firmware >= 14.0
-3. **MQTT broker** reachable from both the bridge host and the Loxone Miniserver (same LAN)
-4. **Loxone Config** software installed on Windows PC
+1. The units are **set up in the Ambientika app** and work there.
+2. The **Ambientika MQTT Bridge** and an **MQTT broker** are running - see the Quick Start in the [main README](../../README.md). The compose file there starts both.
+3. A **Loxone Miniserver that supports the MQTT plugin**. The Miniserver Gen. 1 does not, see the [Loxone documentation](https://www.loxone.com/enen/kb/mqtt/).
+4. A version of **Loxone Config** that contains the MQTT plugin.
+
+The plugin connects to one broker and allows **16 subscriptions and 16 publishes** per Miniserver. One subscription per unit is enough, because all values arrive in one message.
+
+### Serial number
+
+In all topics below, replace `<serial>` with the serial number of your unit. The bridge prints the serial numbers in its log at start-up (`docker compose logs ambientika-bridge`). `ambientika` is the default prefix (`MQTT_TOPIC_PREFIX`).
+
+### Units that are coupled
+
+Units of one zone run together with their **Master**. For a zone, subscribe to the Master and send commands to the Master only; the Slaves follow.
 
 ---
 
-## Step 1: Enable MQTT in Loxone Config
+## Step 1: Add the MQTT plugin
 
-1. Open **Loxone Config** and connect to your Miniserver
-2. In the left tree: **Miniserver > Extensions > MQTT**
-3. If not visible, right-click Extensions > Add Extension > MQTT
-4. Configure the MQTT extension:
-   - **Broker Address**: IP of your MQTT broker (e.g. 192.168.1.100)
-   - **Port**: 1883
-   - **Username / Password**: if your broker requires authentication
-5. Click **Save** and sync to Miniserver
+1. Open **Loxone Config** and connect to your Miniserver.
+2. Add the **MQTT** plugin under **Network Periphery**.
+3. Enter the settings:
+
+| Setting | Value |
+|---------|-------|
+| Broker address | IP address of your MQTT broker, e.g. `192.168.1.100` |
+| Broker port | `1883` |
+| Client ID | any name that no other MQTT client uses, e.g. `loxone-miniserver` |
+| Username / Password | as set up in your broker; empty if it allows anonymous access |
+
+4. Save to the Miniserver and check the plugin's **Onlinestatus**.
 
 ---
 
-## Step 2: Create Virtual Inputs (Sensor Data)
+## Step 2: Receive the values
 
-Virtual Inputs receive data published by the bridge.
+Create one **Subscription** under the plugin for each unit (for a zone: the Master):
 
-### 2.1 - Current Operating Mode
+| Object | Topic |
+|--------|-------|
+| Subscription | `ambientika/<serial>/state` |
 
-| Field | Value |
-|-------|-------|
-| Name | Ambientika Mode |
-| Type | Virtual Input (Text) |
-| MQTT Topic | ambientika/YOUR_SERIAL/operating_mode |
+It delivers a text like this (shortened):
 
-### 2.2 - Fan Speed
+```json
+{"operating_mode": "Smart", "fan_speed": "Medium", "temperature": 21, "humidity": 52, "air_quality": "Good", "humidity_alarm": false, "operating_mode_num": 0, "fan_speed_num": 2, "air_quality_num": 3, "filter_status_num": 0}
+```
 
-| Field | Value |
-|-------|-------|
-| Name | Ambientika Fan Speed |
-| Type | Virtual Input (Text) |
-| MQTT Topic | ambientika/YOUR_SERIAL/fan_speed |
+### 2.1 - Numbers: Command Recognition block
 
-### 2.3 - Humidity
+Connect the subscription to the text input **T** of a **Command Recognition** block, one block per value. Enter this pattern in its properties:
 
-| Field | Value |
-|-------|-------|
-| Name | Ambientika Humidity |
-| Type | Virtual Input (Number) |
-| MQTT Topic | ambientika/YOUR_SERIAL/humidity |
-| Unit | % |
+| Value | Command recognition | Result |
+|-------|---------------------|--------|
+| Temperature | `\i"temperature": \i\v` | °C |
+| Humidity | `\i"humidity": \i\v` | % |
+| Operating mode | `\i"operating_mode_num": \i\v` | 0 - 11, see the table in step 3 |
+| Fan speed | `\i"fan_speed_num": \i\v` | 1 = Low, 2 = Medium, 3 = High |
+| Air quality | `\i"air_quality_num": \i\v` | 4 = very good, 3 = good, 2 = medium, 1 = poor, 0 = bad |
+| Filter | `\i"filter_status_num": \i\v` | 0 = good, 1 = medium, 2 = bad (filter maintenance due) |
 
-### 2.4 - Supply Air Temperature
+Please keep the quotation marks, the colon and the space after it exactly as shown.
 
-| Field | Value |
-|-------|-------|
-| Name | Ambientika Supply Temp |
-| Type | Virtual Input (Number) |
-| MQTT Topic | ambientika/YOUR_SERIAL/supply_air_temperature |
-| Unit | C |
+A field is `null` while there is no number for it, for example `fan_speed_num` while the unit runs on its own night step.
 
-### 2.5 - Extract Air Temperature
+### 2.2 - Yes/no values: Status block
 
-| Field | Value |
-|-------|-------|
-| Name | Ambientika Extract Temp |
-| Type | Virtual Input (Number) |
-| MQTT Topic | ambientika/YOUR_SERIAL/extract_air_temperature |
-| Unit | C |
+Command Recognition reads numbers, not `true` and `false`. Connect the subscription to an input of a **Status** block instead and use the operator `*=` (contains):
 
-### 2.6 - Air Quality (CO2 / VOC Index)
+| Condition | Status value |
+|-----------|--------------|
+| I1 `*=` `"humidity_alarm": true` | 1 |
+| otherwise | 0 |
 
-| Field | Value |
-|-------|-------|
-| Name | Ambientika Air Quality |
-| Type | Virtual Input (Number) |
-| MQTT Topic | ambientika/YOUR_SERIAL/air_quality |
+The output **Val** is then 1 while the humidity alarm is active. The same works for every text in the message, e.g. `"fan_speed": "Night"`.
 
-### 2.7 - Filter Alarm
+### 2.3 - Is the bridge running? (optional)
 
-| Field | Value |
-|-------|-------|
-| Name | Ambientika Filter Alarm |
-| Type | Virtual Input (Digital) |
-| MQTT Topic | ambientika/YOUR_SERIAL/filter_alarm |
-| ON Payload | true |
-| OFF Payload | false |
+| Object | Topic | Text |
+|--------|-------|------|
+| Subscription | `ambientika/bridge/availability` | `online` / `offline` |
+| Subscription | `ambientika/<serial>/availability` | `online` / `offline` |
 
+Evaluate the text with a Status block (I1 `==` `online`).
 
-### 2.8 - NeuraCell-X&reg; Radon Protection (patent-pending)
+---
 
-NeuraCell-X&reg; publishes its status as JSON to `ambientika/neuracell/state`.
-Create MQTT subscriptions in the Loxone MQTT extension and extract the JSON fields:
+## Step 3: Send commands
 
-| Field | Loxone Virtual Input | JSON field | Notes |
-|-------|----------------------|-----------|-------|
-| Radon Protection Active | Digital | `radon_protection` | ON = NeuraCell-X radon protection active (overpressure zone) |
-| Dew-Point Block | Digital | `dewpoint_block` | ON = ventilation paused (air too humid) |
-| Radon Level | Number (Bq/m3) | `radon` | current radon concentration |
-| Dew Point Indoor | Number (C) | `indoor_dew_point` | |
-| Dew Point Outdoor | Number (C) | `outdoor_dew_point` | |
-| Override Active | Digital | `override_active` | any NeuraCell-X protection active |
+Create a **Publish** under the plugin for each command:
 
-In Loxone Config, add an **MQTT Subscription** with topic `ambientika/neuracell/state`
-and map each JSON key above to a Virtual Input. Use *Radon Protection Active* to drive a
-warning indicator + push notification, and *Dew-Point Block* to show ventilation status.
+| Object | Topic | Accepted texts |
+|--------|-------|----------------|
+| Operating mode | `ambientika/<serial>/set/operating_mode` | see the table below |
+| Fan speed | `ambientika/<serial>/set/fan_speed` | `Low`, `Medium`, `High` |
+| Humidity level | `ambientika/<serial>/set/humidity_level` | `Dry`, `Normal`, `Moist` |
+| Light sensor | `ambientika/<serial>/set/light_sensor_level` | `Off`, `Low`, `Medium` |
+| Filter reset | `ambientika/<serial>/set/reset_filter` | any text, e.g. `1` |
+
+The text is sent as it is, without quotation marks. Upper and lower case matter.
+
+In `Smart` and `Auto` the unit chooses the fan speed itself. To set a fan speed from Loxone, use it together with `ManualHeatRecovery`.
+
+### Operating modes
+
+| `operating_mode_num` | Text to send | Meaning |
+|---|---|---|
+| 0 | `Smart` | SMART mode, the unit regulates itself with its sensors (recommended) |
+| 1 | `Auto` | Automatic mode |
+| 2 | `ManualHeatRecovery` | Heat recovery at the chosen fan speed |
+| 3 | `Night` | Night mode |
+| 4 | `AwayHome` | Away mode |
+| 5 | `Surveillance` | Monitoring mode |
+| 6 | `TimedExpulsion` | Extraction for 20 minutes, then back to the previous mode |
+| 7 | `Expulsion` | Continuous extraction |
+| 8 | `Intake` | Continuous supply air |
+| 9 | `MasterSlaveFlow` | Constant air flow from Master to Slave |
+| 10 | `SlaveMasterFlow` | Constant air flow from Slave to Master |
+| 11 | `Off` | Off |
+
+### From a number to the text: Status block
+
+Loxone blocks usually work with numbers, the bridge expects a text. A **Status** block translates: connect its text output **Txt** to the Publish. Example with a **Radio Buttons** block for the app:
+
+| Condition | Status text |
+|-----------|-------------|
+| I1 `==` 1 | `Smart` |
+| I1 `==` 2 | `Night` |
+| I1 `==` 3 | `TimedExpulsion` |
+| I1 `==` 4 | `Off` |
+
+### Several values in one command
+
+Mode and fan speed can also be sent together, as a JSON object to the topic `ambientika/<serial>/set`. This needs only one Publish:
+
+```
+{"operating_mode": "ManualHeatRecovery", "fan_speed": "High"}
+```
+
+---
+
+## Step 4: Examples
+
+In SMART mode the units regulate themselves. Loxone is best used for what the units cannot know.
+
+**Extraction in the bathroom at the push of a button**
+
+    [Push button] -> [Status: "TimedExpulsion"] -> [Publish .../set/operating_mode]
+
+The unit extracts for 20 minutes and then returns to its previous mode by itself.
+
+**Night and day**
+
+    [Night] -> [Status: "Night"] -> [Publish .../set/operating_mode]
+    [Day]   -> [Status: "Smart"] -> [Publish .../set/operating_mode]
+
+**Filter maintenance as a notification**
+
+    [Subscription .../state] -> [Command Recognition filter_status_num] -> [= 2] -> [Notification]
+
+Please do not connect received values straight back to a Publish of the same unit, otherwise Loxone overwrites changes made in the app or with the remote control.
+
+---
+
+## NeuraCell-X&reg; Radon Protection (patent-pending)
+
+With an Ambientika radon meter or the Taupunktsteuerung (dew-point controller), NeuraCell-X&reg; publishes its status as JSON. Create a **Subscription** with the topic `ambientika/neuracell/state`:
+
+| Value | Block | Pattern or condition |
+|-------|-------|----------------------|
+| Radon protection active | Status | I1 `*=` `"radon_protection": true` |
+| Ventilation paused, air too humid | Status | I1 `*=` `"dewpoint_block": true` |
+| Any protection active | Status | I1 `*=` `"override_active": true` |
+| Radon level in Bq/m³ | Command Recognition | `\i"radon": \i\v` |
+| Dew point indoor in °C | Command Recognition | `\i"indoor_dew_point": \i\v` |
+| Dew point outdoor in °C | Command Recognition | `\i"outdoor_dew_point": \i\v` |
+
+While radon protection is active, NeuraCell-X&reg; controls the fans so that an overpressure zone builds up in the room. Mode changes sent during this time are applied once the protection ends (a timed extraction is not carried over).
 
 *NeuraCell-X&reg; is a registered trademark of S&uuml;dwind / Ambientika. Patent pending.*
 
 ---
 
-## Step 3: Create Virtual Outputs (Control Commands)
+## Good to know
 
-Virtual Outputs send commands from Loxone to the bridge.
-
-### 3.1 - Set Operating Mode
-
-| Field | Value |
-|-------|-------|
-| Name | Ambientika Set Mode |
-| Type | Virtual Output (Text) |
-| MQTT Topic | ambientika/YOUR_SERIAL/set/operating_mode |
-
-Connect a **State Machine** or **Text Sender** block to this output.
-Valid values: Auto, ManualLow, ManualMedium, ManualHigh, Night, Standby, Away, Boost
-
-### 3.2 - Set Fan Speed
-
-| Field | Value |
-|-------|-------|
-| Name | Ambientika Set Fan Speed |
-| Type | Virtual Output (Text) |
-| MQTT Topic | ambientika/YOUR_SERIAL/set/fan_speed |
-
-Valid values: Low, Medium, High
-
-### 3.3 - Set Humidity Setpoint
-
-| Field | Value |
-|-------|-------|
-| Name | Ambientika Set Humidity |
-| Type | Virtual Output (Number) |
-| MQTT Topic | ambientika/YOUR_SERIAL/set/humidity_setpoint |
-
-Valid range: 40 - 90 (percent)
-
----
-
-## Step 4: Logic Examples in Loxone Config
-
-### Night Mode via Presence Detector
-
-    [Presence OFF longer than 30 min] -> [Text Sender: "Night"] -> [Ambientika Set Mode]
-    [Presence ON]                     -> [Text Sender: "Auto"]  -> [Ambientika Set Mode]
-
-### Boost on High Humidity (e.g. bathroom sensor)
-
-    [Ambientika Humidity] -> [Threshold: > 75] -> [Text Sender: "ManualHigh"] -> [Ambientika Set Mode]
-    [Ambientika Humidity] -> [Threshold: < 60] -> [Text Sender: "Auto"]       -> [Ambientika Set Mode]
-
-### Filter Alarm Push Notification
-
-    [Ambientika Filter Alarm] = ON -> [Push Notification: "Ambientika filter maintenance required"]
-
-### Time-based Schedule
-
-    07:00 -> [Text Sender: "Auto"]  -> [Ambientika Set Mode]
-    22:00 -> [Text Sender: "Night"] -> [Ambientika Set Mode]
-
----
-
-## Step 5: Loxone App / Touch Display
-
-After syncing to the Miniserver, all Virtual Inputs and Outputs appear in the **Loxone App** (iOS, Android) and on **Loxone Touch** wall panels:
-
-- Show current humidity, temperature, air quality as gauges or value displays
-- Control mode via a state button (Auto / Night / Off)
-- Show filter alarm as a warning indicator with push notification
-
----
-
-## Replacing YOUR_SERIAL
-
-In all MQTT topics above, replace YOUR_SERIAL with your device serial number.
-You can find the serial number:
-- In the **Ambientika App** (app.ambientika.eu) under device settings
-- In the bridge log output on first startup: Discovered device: SERIAL
-- On the device label
-
----
+- **Delay:** the bridge reads the units every 30 seconds (`POLL_INTERVAL`), and Loxone evaluates a subscription every 2 seconds at most. A change made in the app therefore appears in Loxone after a short while.
+- **No retained commands:** the broker would deliver a retained command again at every start of the bridge. Leave *retain* off for the topics under `/set`.
+- **Names in Loxone Config** can differ slightly between versions and languages (German: *Netzwerkperipherie*, *Befehlserkennung*).
 
 ## Troubleshooting
 
 | Problem | Solution |
 |---------|----------|
-| No data in Virtual Input | Check bridge is running: docker logs ambientika-bridge |
-| MQTT connection error in Loxone | Verify broker IP, port, and firewall rules |
-| Commands not executed | Check topic spelling, ensure bridge is subscribed |
-| Authentication error | Verify MQTT username/password in Loxone MQTT extension config |
+| The plugin is not online | Check IP address, port, user name and password of the broker, and that the Client ID is used only once |
+| The subscription stays empty | Compare the serial number in the topic with the bridge log; check that the bridge is running |
+| The text arrives, but Command Recognition shows 0 | Compare the pattern with the table, including the space after the colon |
+| A command has no effect | The bridge log shows `Command received` with the text that arrived. If the line is missing, check the topic; if it is followed by `Invalid value`, check the spelling |
+| A coupled unit does not follow | Send the command to the Master of the zone |
+
+To see what the bridge publishes, independently of Loxone:
+
+```bash
+mosquitto_sub -h 192.168.1.100 -v -t 'ambientika/#'
+```
 
 ---
 
-## Full MQTT Topic Reference
+## Full MQTT topic reference
 
-See the [main README](../../README.md#mqtt-topics) for the complete topic list.
+See the [main README](../../README.md#mqtt-topics) for all topics, values and settings.
