@@ -1,127 +1,68 @@
+🌐 **EN** · [DE](README.de.md) · [IT](README.it.md) · [FR](README.fr.md) · [ES](README.es.md) · [NL](README.nl.md) · [PL](README.pl.md) · [PT](README.pt.md) · [SV](README.sv.md) · [DA](README.da.md) · [CS](README.cs.md) · [SL](README.sl.md)
+
 <p align="center">
   <img src="neuracell-x-logo.png" alt="NeuraCell-X (patent-pending)" width="420">
 </p>
 
 > **Powered by NeuraCell-X&reg;** &mdash; the patent-pending AI Neural Control System (active radon protection + dew-point ventilation control).
 
-# Ambientika – Node-RED Flow
+# Ambientika – Node-RED flow
 
-This folder contains an importable Node-RED flow for controlling Ambientika ventilation units via the [Ambientika MQTT Bridge](../../README.md).
+This folder contains a Node-RED flow to import. It shows the values of your Ambientika units and controls them through the [Ambientika MQTT Bridge](../../README.md).
 
 ## Prerequisites
 
-1. **Ambientika MQTT Bridge** is running and connected to your MQTT broker  
-   → See [main README](../../README.md) for setup instructions
-2. **Node-RED** installed (standalone, as Home Assistant add-on, or on Raspberry Pi)
-3. **MQTT broker** running (e.g., Mosquitto on localhost:1883)
+1. The units are **set up in the Ambientika app** and work there.
+2. The **Ambientika MQTT Bridge** and an **MQTT broker** are running, see the Quick Start in the [main README](../../README.md). The compose file there starts both.
+3. **Node-RED** is installed (stand-alone, as a Home Assistant add-on or on a Raspberry Pi).
 
-## Import the Flow
+## Import the flow
 
-1. Open Node-RED in your browser (default: http://localhost:1880)
-2. Click the **≡ menu** (top right) → **Import**
-3. Click **"select a file to import"** and choose `ambientika-flow.json`  
-   – or paste the JSON content directly
-4. Click **Import**
-5. Click **Deploy**
+1. Open Node-RED in the browser (usually `http://localhost:1880`).
+2. Menu at the top right → **Import**.
+3. Choose the file [`ambientika-flow.json`](ambientika-flow.json) or paste its content.
+4. Double-click the node **Local MQTT Broker** and enter the address of your broker, with its login if it has one.
+5. Click **Deploy**.
 
-## What's Included
+## What the flow contains
 
-The flow contains 4 sections:
+| Part | What it does |
+|---|---|
+| Values of the units | Reads `ambientika/+/state` and shows mode, fan speed, temperature, humidity, air quality and filter of every unit in the debug sidebar. |
+| Which unit the buttons command | The first Master that reports. To choose another unit, enter its serial number in the node **Use this unit** and press its button. For a coupled zone, choose the Master. |
+| Operating mode | Buttons for Smart (recommended), Auto, Night, extraction for 20 minutes and Off. |
+| Fan speed | Low, Medium, High. Sent together with manual heat recovery, because in Smart and Auto the unit chooses the fan speed itself. |
+| Humidity level | Dry, Normal, Moist: the threshold of the unit's humidity sensor. |
+| Schedule | Example: Night mode at 22:00, Smart mode at 07:00. Change the times in the two inject nodes. |
+| Filter maintenance | One notification when the filter maintenance of a unit becomes due. |
+| Offline | A notification when a unit or the bridge goes offline, and when it is back. |
+| NeuraCell-X&reg; | Status of radon protection and dew-point control, with an alert when one of them starts. |
 
-### 1. Status Monitoring
-- Subscribes to `ambientika/+/state` (all devices)
-- Parses the full device state (humidity, temperature, fan speed, mode, alarms)
-- Shows a human-readable summary in the debug panel
-- Stores state in flow context for use by other nodes
+## MQTT topics the flow uses
 
-### 2. Device Control
-Manual trigger buttons (inject nodes) for common commands:
+| Topic | Direction | Content |
+|---|---|---|
+| `ambientika/<serial>/state` | in | all values of a unit (JSON) |
+| `ambientika/<serial>/availability`, `ambientika/bridge/availability` | in | `online` / `offline` |
+| `ambientika/neuracell/state` | in | NeuraCell-X&reg; (JSON) |
+| `ambientika/<serial>/set/operating_mode` | out | `Smart`, `Auto`, `ManualHeatRecovery`, `Night`, `AwayHome`, `Surveillance`, `TimedExpulsion`, `Expulsion`, `Intake`, `MasterSlaveFlow`, `SlaveMasterFlow`, `Off` |
+| `ambientika/<serial>/set/fan_speed` | out | `Low`, `Medium`, `High` |
+| `ambientika/<serial>/set/humidity_level` | out | `Dry`, `Normal`, `Moist` |
 
-| Button | Action |
-|--------|--------|
-| Set Mode: Auto | Automatic mode (sensor-driven) |
-| Set Mode: Manual | Manual high-speed ventilation |
-| Set Mode: Night | Quiet night mode |
-| Set Mode: Off | Standby |
-| Fan Speed: Low / Medium / High | Direct fan control |
-| Humidity: 60% / 70% | Set humidity setpoint |
+All topics, values and settings: [main README](../../README.md#mqtt-topics)
 
-### 3. Automation Examples
-- **Auto Boost on High Humidity**: Automatically switches to ManualHigh when humidity > 75%, returns to Auto when < 60%
-- **Night Mode Schedule**: Switches to Night mode at 22:00, back to Auto at 07:00 (cron-based)
+## Notifications on your phone
 
-### 4. Filter Alarm Notification
-- Watches the `ambientika/+/filter_alarm` topic
-- Triggers a notification payload when filter maintenance is required
-- Connect the output to a Telegram / Pushover / Email node to receive alerts
+The notifications end in a debug node. Connect their output to a node for Telegram, Pushover or e-mail (for example `node-red-contrib-telegrambot`) to receive them on your phone.
 
-## MQTT Topics
+## With the cloud or without
 
-| Topic | Direction | Description |
-|-------|-----------|-------------|
-| `ambientika/{serial}/state` | Subscribe | Full device state (JSON) |
-| `ambientika/{serial}/filter_alarm` | Subscribe | Filter alarm status |
-| `ambientika/{serial}/set/operating_mode` | Publish | Set mode (Auto, ManualHigh, Night, Standby, …) |
-| `ambientika/{serial}/set/fan_speed` | Publish | Set fan speed (Low, Medium, High) |
-| `ambientika/{serial}/set/humidity_setpoint` | Publish | Set humidity setpoint (40–90) |
+The Ambientika MQTT Bridge reads and controls the units through the Ambientika cloud, so it needs internet access.
 
-## Configuration
-
-1. **MQTT Broker**: Double-click the `Local MQTT Broker` configuration node and update:
-   - Server (default: `localhost`)
-   - Port (default: `1883`)
-   - Username / Password (if authentication is enabled)
-
-2. **Device Serial**: The flow auto-detects the serial number from the first MQTT message received.  
-   Alternatively, hardcode it in any function node: replace `'YOUR_SERIAL_HERE'` with your device serial.
-
-## Adding Push Notifications
-
-To receive filter alarm notifications on your phone:
-
-1. Install the **node-red-contrib-telegrambot** or **node-red-node-pushover** palette
-2. Connect the output of the `Build Filter Notification` node to your notification node
-3. Configure your bot token / API key
-
-## Screenshot
-
-```
-[Inject: Set Mode Auto]  ──┐
-[Inject: Set Mode Manual] ─┤
-[Inject: Set Mode Night]  ─┤─→ [Build Mode Command] ─→ [MQTT out]
-[Inject: Set Mode Off]    ─┘
-
-[MQTT in: state] ─→ [Parse State] ─→ [Debug: Summary]
-                                   └→ [Store in Context]
-
-[MQTT in: state] ─→ [Auto Boost Logic] ─→ [MQTT out: Auto Command]
-
-[MQTT in: filter_alarm] ─→ [Filter Alarm?] ─→ [Build Notification] ─→ [Debug]
-```
-
-
-
-## NeuraCell-X&reg; (radon + dew point)
-
-![NeuraCell-X](neuracell-x-logo.png)
-
-The flow includes a **NeuraCell-X** section that subscribes to `ambientika/neuracell/state`
-and exposes the patent-pending radon + dew-point protection status:
-
-- `NeuraCell-X Status` (MQTT in) &rarr; `NeuraCell-X Logic` (function)
-- Output 1 &rarr; debug status summary (radon protection, radon level, dew-point block, dew points)
-- Output 2 &rarr; a ready-to-use **alert payload** when radon protection engages or ventilation is paused
-
-Connect output 2 to a Telegram / Pushover / e-mail node to be notified the instant radon
-protection activates. Fields available in `msg.summary`: `radon_protection`, `radon`,
-`dewpoint_block`, `indoor_dew_point`, `outdoor_dew_point`, `override_active`.
-
-| Topic | Direction | Description |
-|-------|-----------|-------------|
-| `ambientika/neuracell/state` | Subscribe | NeuraCell-X&reg; radon + dew-point status (JSON) |
-
-*NeuraCell-X&reg; is a registered trademark of S&uuml;dwind / Ambientika. Patent pending.*
+For power users who want to be independent of our servers: the flow works unchanged with the [Ambientika Local App](https://github.com/ambientika-eu/ambientika-local-app) in its local mode (`HA_DISCOVERY_PROFILE=addon`). The units then talk directly to your home server, entirely without the cloud.
 
 ## License
 
-MIT – see [LICENSE](../../LICENSE) (or root repository)
+MIT – [LICENSE](../../LICENSE)
+
+*NeuraCell-X&reg; is a registered trademark of S&uuml;dwind / Ambientika. Patent pending.*

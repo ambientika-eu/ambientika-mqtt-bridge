@@ -33,12 +33,10 @@
 |----------|-------------|--------|--------|
 | **Home Assistant** | MQTT Auto-Discovery + Add-on | `ha-addon/` | ✅ Ready |
 | **Apple Home** | Homebridge plugin | `homebridge-plugin/` | ✅ Ready |
-| **Google Home** | Homebridge plugin | `homebridge-plugin/` | ✅ Ready |
-| **Amazon Alexa** | Homebridge plugin | `homebridge-plugin/` | ✅ Ready |
 | **Node-RED** | Example flow | `examples/node-red/` | ✅ Ready |
 | **Loxone** | Guide for the MQTT plugin of Loxone Config (12 languages) | `examples/loxone/` | ✅ Ready |
 | **ioBroker** | Native adapter | own repository: [ioBroker.ambientika](https://github.com/ambientika-eu/ioBroker.ambientika) | ✅ Ready |
-| **Matter** (Apple Home, Google Home, Alexa, SmartThings) | Matterbridge plugin | own repository: [matterbridge-ambientika](https://github.com/ambientika-eu/matterbridge-ambientika) | separate project, works without this bridge |
+| **Google Home, Amazon Alexa, SmartThings, Apple Home** (Matter) | Matterbridge plugin | own repository: [matterbridge-ambientika](https://github.com/ambientika-eu/matterbridge-ambientika) | separate project, works without this bridge |
 | **NeuraCell-X®** | Radon + dew-point protection (all platforms) | *built-in* | ✅ Ready |
 | **openHAB** | MQTT Binding (generic) | See README | 📖 Guide |
 | **KNX / BACnet** | Via MQTT-KNX gateway | See README | 📖 Guide |
@@ -74,21 +72,28 @@ Further settings go in as more `-e` variables or as a `config.yaml` mounted at `
 
 ## Architecture
 ```
-Ambientika Device (WiFi)
-       |  (HTTPS/WebSocket)
-  [Ambientika MQTT Bridge]  ← this project
+Ambientika units (Wi-Fi)
+       |
+  [Ambientika cloud]
+       |  (HTTPS)
+  [Ambientika MQTT Bridge]  ← this project, runs at your home
        |  (MQTT)
   [MQTT Broker]
        |
-   ┌───┴────────────────────────────────────┐
-   │                                         │
-   ▼                                         ▼
-[Home Assistant]                    [Homebridge]
-[Node-RED]                          [Apple Home]
-[ioBroker]                          [Google Home]
-[Loxone]                            [Amazon Alexa]
-[openHAB]
+   ┌───┴──────────────────┐
+   │                      │
+   ▼                      ▼
+[Home Assistant]     [Homebridge]
+[Node-RED]                │
+[Loxone]                  ▼
+[openHAB]            [Apple Home]
 ```
+
+The bridge reads and controls the units through the Ambientika cloud, so it needs internet access.
+For power users who want to be independent of our servers there is the
+[Ambientika Local App](https://github.com/ambientika-eu/ambientika-local-app): in its local mode the units talk
+directly to your home server, without any cloud. The Homebridge plugin, the Node-RED flow and the Loxone guide
+of this repository work with it as well.
 
 ---
 
@@ -116,7 +121,7 @@ The live status is published to `ambientika/neuracell/state` and surfaced native
 |---|---|
 | **Home Assistant** | Auto-discovered *Radon Protection Active*, *Radon Level*, *Radon Meter Connected*, *Ventilation Blocked (Dew Point)*, *Dew Point Controller Connected*, *Fallback Ventilation Active*, *Dew Point Indoor / Outdoor* |
 | **ioBroker** | `ambientika.0.neuracell.*` states |
-| **Apple / Google / Alexa** (Homebridge) | *NeuraCell-X* accessory: Radon Protection + Dew-Point Block occupancy sensors |
+| **Apple Home** (Homebridge) | *NeuraCell-X* accessory: Radon Protection + Dew-Point Block occupancy sensors |
 | **Node-RED / Loxone** | `ambientika/neuracell/state` inputs (see the examples) |
 
 Both protections can read their trigger **hardware-free, straight from the Ambientika cloud** &mdash; no
@@ -136,17 +141,17 @@ Configure it in the add-on options / `config.yaml`: `radon_source` (`signal` or 
 ### Home Assistant Add-on
 See [`ha-addon/README.md`](ha-addon/README.md)
 
-### Apple Home + Google Home + Alexa (Homebridge)
-See [`homebridge-plugin/README.md`](homebridge-plugin/README.md)
+### Apple Home (Homebridge)
+See [`homebridge-plugin/README.md`](homebridge-plugin/README.md) - in [EN](homebridge-plugin/README.md) · [DE](homebridge-plugin/README.de.md) · [IT](homebridge-plugin/README.it.md) · [FR](homebridge-plugin/README.fr.md) · [ES](homebridge-plugin/README.es.md) · [NL](homebridge-plugin/README.nl.md) · [PL](homebridge-plugin/README.pl.md) · [PT](homebridge-plugin/README.pt.md) · [SV](homebridge-plugin/README.sv.md) · [DA](homebridge-plugin/README.da.md) · [CS](homebridge-plugin/README.cs.md) · [SL](homebridge-plugin/README.sl.md). In the Home app: on/off, automatic/manual, fan speed, humidity, temperature, air quality and filter of every unit.
 
-### Matter (Apple Home, Google Home, Alexa, SmartThings)
+### Google Home, Amazon Alexa, SmartThings, Apple Home (Matter)
 See [matterbridge-ambientika](https://github.com/ambientika-eu/matterbridge-ambientika), a plugin for [Matterbridge](https://github.com/Luligu/matterbridge). It signs in to the Ambientika cloud itself and does not need this bridge. The folder `matter-bridge/` of earlier versions was removed: it could not register devices with a Matter server.
 
 ### Home Assistant: ready-made package (evening/night programme, radon priority)
 See [`examples/home-assistant-schlafetage/README.md`](examples/home-assistant-schlafetage/README.md)
 
 ### Node-RED
-See [`examples/node-red/README.md`](examples/node-red/README.md)
+See [`examples/node-red/README.md`](examples/node-red/README.md) - in [EN](examples/node-red/README.md) · [DE](examples/node-red/README.de.md) · [IT](examples/node-red/README.it.md) · [FR](examples/node-red/README.fr.md) · [ES](examples/node-red/README.es.md) · [NL](examples/node-red/README.nl.md) · [PL](examples/node-red/README.pl.md) · [PT](examples/node-red/README.pt.md) · [SV](examples/node-red/README.sv.md) · [DA](examples/node-red/README.da.md) · [CS](examples/node-red/README.cs.md) · [SL](examples/node-red/README.sl.md).
 
 ### Loxone
 See [`examples/loxone/README.md`](examples/loxone/README.md) - in [EN](examples/loxone/README.md) · [DE](examples/loxone/README.de.md) · [IT](examples/loxone/README.it.md) · [FR](examples/loxone/README.fr.md) · [ES](examples/loxone/README.es.md) · [NL](examples/loxone/README.nl.md) · [PL](examples/loxone/README.pl.md) · [PT](examples/loxone/README.pt.md) · [SV](examples/loxone/README.sv.md) · [DA](examples/loxone/README.da.md) · [CS](examples/loxone/README.cs.md) · [SL](examples/loxone/README.sl.md). Also covers operation without the cloud, with the [Ambientika Local App](https://github.com/ambientika-eu/ambientika-local-app).

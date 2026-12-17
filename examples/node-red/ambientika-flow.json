@@ -1,891 +1,903 @@
 [
-  {
-    "id": "ambientika-tab",
-    "type": "tab",
-    "label": "Ambientika",
-    "disabled": false,
-    "info": "Ambientika ventilation unit control via MQTT bridge.\nRequires: ambientika-mqtt-bridge running and connected to your MQTT broker.\nSee: https://github.com/ambientika-eu/ambientika-mqtt-bridge"
-  },
-  {
-    "id": "mqtt-broker",
-    "type": "mqtt-broker",
-    "name": "Local MQTT Broker",
-    "broker": "localhost",
-    "port": "1883",
-    "clientid": "node-red-ambientika",
-    "autoConnect": true,
-    "usetls": false,
-    "protocolVersion": "4",
-    "keepalive": "60",
-    "cleansession": true,
-    "birthTopic": "",
-    "birthQos": "0",
-    "birthPayload": "",
-    "birthMsg": {},
-    "closeTopic": "",
-    "closeQos": "0",
-    "closePayload": "",
-    "closeMsg": {},
-    "willTopic": "",
-    "willQos": "0",
-    "willPayload": "",
-    "willMsg": {},
-    "userProps": "",
-    "sessionExpiry": ""
-  },
-  {
-    "id": "comment-intro",
-    "type": "comment",
-    "z": "ambientika-tab",
-    "name": "Ambientika MQTT Bridge (powered by NeuraCell-X) - Node-RED Flow",
-    "info": "This flow connects to the Ambientika MQTT Bridge.\n\nPrerequisites:\n1. ambientika-mqtt-bridge is running (see README)\n2. MQTT broker is configured (default: localhost:1883)\n3. Update DEVICE_SERIAL below with your device serial number\n\nTopics:\n- Status: ambientika/{serial}/state\n- Commands: ambientika/{serial}/set/{property}\n\nEdit the mqtt-broker node to point to your broker.",
-    "x": 150,
-    "y": 40,
-    "wires": []
-  },
-  {
-    "id": "mqtt-state-in",
-    "type": "mqtt in",
-    "z": "ambientika-tab",
-    "name": "Device State",
-    "topic": "ambientika/+/state",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "mqtt-broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 130,
-    "y": 120,
-    "wires": [
-      [
-        "parse-state",
-        "debug-state"
-      ]
-    ]
-  },
-  {
-    "id": "parse-state",
-    "type": "function",
-    "z": "ambientika-tab",
-    "name": "Parse State",
-    "func": "// Extract device serial from topic\nconst parts = msg.topic.split('/');\nconst serial = parts[1];\n\n// Store full state in flow context\nflow.set('device_' + serial, msg.payload);\nflow.set('last_serial', serial);\n\n// Set useful properties on msg\nmsg.serial = serial;\nmsg.state = msg.payload;\n\n// Create human-readable summary\nconst s = msg.payload;\nmsg.summary = {\n    serial: serial,\n    mode: s.operating_mode,\n    fan_speed: s.fan_speed,\n    humidity: s.humidity + ' %',\n    temp_supply: s.supply_air_temperature + ' Â°C',\n    temp_extract: s.extract_air_temperature + ' Â°C',\n    air_quality: s.air_quality,\n    filter_ok: !s.filter_alarm,\n    online: true\n};\n\nreturn msg;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 330,
-    "y": 120,
-    "wires": [
-      [
-        "set-context",
-        "dashboard-update"
-      ]
-    ]
-  },
-  {
-    "id": "set-context",
-    "type": "change",
-    "z": "ambientika-tab",
-    "name": "Store in Context",
-    "rules": [
-      {
-        "t": "set",
-        "p": "ambientika_state",
-        "pt": "flow",
-        "to": "payload",
-        "tot": "msg"
-      },
-      {
-        "t": "set",
-        "p": "ambientika_serial",
-        "pt": "flow",
-        "to": "serial",
-        "tot": "msg"
-      }
-    ],
-    "action": "",
-    "property": "",
-    "from": "",
-    "to": "",
-    "reg": false,
-    "x": 530,
-    "y": 100,
-    "wires": [
-      []
-    ]
-  },
-  {
-    "id": "dashboard-update",
-    "type": "debug",
-    "z": "ambientika-tab",
-    "name": "State Summary",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": true,
-    "complete": "summary",
-    "targetType": "msg",
-    "statusType": "auto",
-    "x": 530,
-    "y": 140,
-    "wires": []
-  },
-  {
-    "id": "debug-state",
-    "type": "debug",
-    "z": "ambientika-tab",
-    "name": "Raw State (JSON)",
-    "active": false,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": false,
-    "complete": "payload",
-    "targetType": "msg",
-    "statusType": "auto",
-    "x": 330,
-    "y": 160,
-    "wires": []
-  },
-  {
-    "id": "comment-status",
-    "type": "comment",
-    "z": "ambientika-tab",
-    "name": "ââ STATUS MONITORING ââ",
-    "info": "",
-    "x": 160,
-    "y": 90,
-    "wires": []
-  },
-  {
-    "id": "comment-control",
-    "type": "comment",
-    "z": "ambientika-tab",
-    "name": "ââ DEVICE CONTROL ââ",
-    "info": "",
-    "x": 150,
-    "y": 230,
-    "wires": []
-  },
-  {
-    "id": "inject-mode-auto",
-    "type": "inject",
-    "z": "ambientika-tab",
-    "name": "Set Mode: Auto",
-    "props": [
-      {
-        "p": "payload"
-      },
-      {
-        "p": "topic",
-        "vt": "str"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "Auto",
-    "payloadType": "str",
-    "x": 140,
-    "y": 280,
-    "wires": [
-      [
-        "set-mode"
-      ]
-    ]
-  },
-  {
-    "id": "inject-mode-manual",
-    "type": "inject",
-    "z": "ambientika-tab",
-    "name": "Set Mode: Manual",
-    "props": [
-      {
-        "p": "payload"
-      },
-      {
-        "p": "topic",
-        "vt": "str"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "ManualHigh",
-    "payloadType": "str",
-    "x": 150,
-    "y": 320,
-    "wires": [
-      [
-        "set-mode"
-      ]
-    ]
-  },
-  {
-    "id": "inject-mode-night",
-    "type": "inject",
-    "z": "ambientika-tab",
-    "name": "Set Mode: Night",
-    "props": [
-      {
-        "p": "payload"
-      },
-      {
-        "p": "topic",
-        "vt": "str"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "Night",
-    "payloadType": "str",
-    "x": 140,
-    "y": 360,
-    "wires": [
-      [
-        "set-mode"
-      ]
-    ]
-  },
-  {
-    "id": "inject-mode-off",
-    "type": "inject",
-    "z": "ambientika-tab",
-    "name": "Set Mode: Off",
-    "props": [
-      {
-        "p": "payload"
-      },
-      {
-        "p": "topic",
-        "vt": "str"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "Standby",
-    "payloadType": "str",
-    "x": 130,
-    "y": 400,
-    "wires": [
-      [
-        "set-mode"
-      ]
-    ]
-  },
-  {
-    "id": "set-mode",
-    "type": "function",
-    "z": "ambientika-tab",
-    "name": "Build Mode Command",
-    "func": "const serial = flow.get('ambientika_serial') || 'YOUR_SERIAL_HERE';\nmsg.topic = 'ambientika/' + serial + '/set/operating_mode';\nreturn msg;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 360,
-    "y": 340,
-    "wires": [
-      [
-        "mqtt-cmd-out",
-        "debug-cmd"
-      ]
-    ]
-  },
-  {
-    "id": "comment-fan",
-    "type": "comment",
-    "z": "ambientika-tab",
-    "name": "ââ FAN SPEED ââ",
-    "info": "",
-    "x": 130,
-    "y": 450,
-    "wires": []
-  },
-  {
-    "id": "inject-fan-low",
-    "type": "inject",
-    "z": "ambientika-tab",
-    "name": "Fan Speed: Low",
-    "props": [
-      {
-        "p": "payload"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "Low",
-    "payloadType": "str",
-    "x": 140,
-    "y": 490,
-    "wires": [
-      [
-        "set-fan-speed"
-      ]
-    ]
-  },
-  {
-    "id": "inject-fan-medium",
-    "type": "inject",
-    "z": "ambientika-tab",
-    "name": "Fan Speed: Medium",
-    "props": [
-      {
-        "p": "payload"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "Medium",
-    "payloadType": "str",
-    "x": 155,
-    "y": 530,
-    "wires": [
-      [
-        "set-fan-speed"
-      ]
-    ]
-  },
-  {
-    "id": "inject-fan-high",
-    "type": "inject",
-    "z": "ambientika-tab",
-    "name": "Fan Speed: High",
-    "props": [
-      {
-        "p": "payload"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "High",
-    "payloadType": "str",
-    "x": 140,
-    "y": 570,
-    "wires": [
-      [
-        "set-fan-speed"
-      ]
-    ]
-  },
-  {
-    "id": "set-fan-speed",
-    "type": "function",
-    "z": "ambientika-tab",
-    "name": "Build Fan Command",
-    "func": "const serial = flow.get('ambientika_serial') || 'YOUR_SERIAL_HERE';\nmsg.topic = 'ambientika/' + serial + '/set/fan_speed';\nreturn msg;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 360,
-    "y": 530,
-    "wires": [
-      [
-        "mqtt-cmd-out",
-        "debug-cmd"
-      ]
-    ]
-  },
-  {
-    "id": "comment-humidity",
-    "type": "comment",
-    "z": "ambientika-tab",
-    "name": "ââ HUMIDITY SETPOINT ââ",
-    "info": "",
-    "x": 160,
-    "y": 620,
-    "wires": []
-  },
-  {
-    "id": "inject-humidity-60",
-    "type": "inject",
-    "z": "ambientika-tab",
-    "name": "Humidity: 60%",
-    "props": [
-      {
-        "p": "payload"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "60",
-    "payloadType": "num",
-    "x": 130,
-    "y": 660,
-    "wires": [
-      [
-        "set-humidity"
-      ]
-    ]
-  },
-  {
-    "id": "inject-humidity-70",
-    "type": "inject",
-    "z": "ambientika-tab",
-    "name": "Humidity: 70%",
-    "props": [
-      {
-        "p": "payload"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "70",
-    "payloadType": "num",
-    "x": 130,
-    "y": 700,
-    "wires": [
-      [
-        "set-humidity"
-      ]
-    ]
-  },
-  {
-    "id": "set-humidity",
-    "type": "function",
-    "z": "ambientika-tab",
-    "name": "Build Humidity Command",
-    "func": "const serial = flow.get('ambientika_serial') || 'YOUR_SERIAL_HERE';\nmsg.topic = 'ambientika/' + serial + '/set/humidity_setpoint';\nmsg.payload = String(msg.payload);\nreturn msg;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 360,
-    "y": 680,
-    "wires": [
-      [
-        "mqtt-cmd-out",
-        "debug-cmd"
-      ]
-    ]
-  },
-  {
-    "id": "mqtt-cmd-out",
-    "type": "mqtt out",
-    "z": "ambientika-tab",
-    "name": "Send Command",
-    "topic": "",
-    "qos": "1",
-    "retain": "false",
-    "respTopic": "",
-    "contentType": "",
-    "userProps": "",
-    "correl": "",
-    "expiry": "",
-    "broker": "mqtt-broker",
-    "x": 570,
-    "y": 530,
-    "wires": []
-  },
-  {
-    "id": "debug-cmd",
-    "type": "debug",
-    "z": "ambientika-tab",
-    "name": "Command Sent",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": true,
-    "complete": "true",
-    "targetType": "full",
-    "statusType": "auto",
-    "x": 570,
-    "y": 580,
-    "wires": []
-  },
-  {
-    "id": "comment-automation",
-    "type": "comment",
-    "z": "ambientika-tab",
-    "name": "ââ AUTOMATION EXAMPLES ââ",
-    "info": "",
-    "x": 170,
-    "y": 760,
-    "wires": []
-  },
-  {
-    "id": "mqtt-humidity-watch",
-    "type": "mqtt in",
-    "z": "ambientika-tab",
-    "name": "Watch Humidity",
-    "topic": "ambientika/+/state",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "mqtt-broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 130,
-    "y": 820,
-    "wires": [
-      [
-        "humidity-auto-logic"
-      ]
-    ]
-  },
-  {
-    "id": "humidity-auto-logic",
-    "type": "function",
-    "z": "ambientika-tab",
-    "name": "Auto Boost on High Humidity",
-    "func": "// Auto-boost ventilation when humidity > 75%\nconst humidity = msg.payload.humidity;\nconst serial = msg.topic.split('/')[1];\n\nif (humidity > 75) {\n    // High humidity: switch to ManualHigh\n    return {\n        topic: 'ambientika/' + serial + '/set/operating_mode',\n        payload: 'ManualHigh'\n    };\n} else if (humidity < 60) {\n    // Back to Auto when humidity is normal\n    return {\n        topic: 'ambientika/' + serial + '/set/operating_mode',\n        payload: 'Auto'\n    };\n}\n// No action needed\nreturn null;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 360,
-    "y": 820,
-    "wires": [
-      [
-        "mqtt-cmd-out-auto",
-        "debug-auto"
-      ]
-    ]
-  },
-  {
-    "id": "mqtt-cmd-out-auto",
-    "type": "mqtt out",
-    "z": "ambientika-tab",
-    "name": "Auto Command",
-    "topic": "",
-    "qos": "1",
-    "retain": "false",
-    "respTopic": "",
-    "contentType": "",
-    "userProps": "",
-    "correl": "",
-    "expiry": "",
-    "broker": "mqtt-broker",
-    "x": 590,
-    "y": 800,
-    "wires": []
-  },
-  {
-    "id": "debug-auto",
-    "type": "debug",
-    "z": "ambientika-tab",
-    "name": "Auto Action",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": true,
-    "complete": "true",
-    "targetType": "full",
-    "statusType": "auto",
-    "x": 580,
-    "y": 840,
-    "wires": []
-  },
-  {
-    "id": "night-mode-schedule",
-    "type": "inject",
-    "z": "ambientika-tab",
-    "name": "Night Mode at 22:00",
-    "props": [
-      {
-        "p": "payload"
-      }
-    ],
-    "repeat": "",
-    "crontab": "0 22 * * *",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "Night",
-    "payloadType": "str",
-    "x": 155,
-    "y": 900,
-    "wires": [
-      [
-        "set-mode-schedule"
-      ]
-    ]
-  },
-  {
-    "id": "day-mode-schedule",
-    "type": "inject",
-    "z": "ambientika-tab",
-    "name": "Auto Mode at 07:00",
-    "props": [
-      {
-        "p": "payload"
-      }
-    ],
-    "repeat": "",
-    "crontab": "0 7 * * *",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "Auto",
-    "payloadType": "str",
-    "x": 150,
-    "y": 940,
-    "wires": [
-      [
-        "set-mode-schedule"
-      ]
-    ]
-  },
-  {
-    "id": "set-mode-schedule",
-    "type": "function",
-    "z": "ambientika-tab",
-    "name": "Schedule Mode Command",
-    "func": "const serial = flow.get('ambientika_serial') || 'YOUR_SERIAL_HERE';\nmsg.topic = 'ambientika/' + serial + '/set/operating_mode';\nreturn msg;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 390,
-    "y": 920,
-    "wires": [
-      [
-        "mqtt-cmd-out-schedule"
-      ]
-    ]
-  },
-  {
-    "id": "mqtt-cmd-out-schedule",
-    "type": "mqtt out",
-    "z": "ambientika-tab",
-    "name": "Scheduled Command",
-    "topic": "",
-    "qos": "1",
-    "retain": "false",
-    "respTopic": "",
-    "contentType": "",
-    "userProps": "",
-    "correl": "",
-    "expiry": "",
-    "broker": "mqtt-broker",
-    "x": 600,
-    "y": 920,
-    "wires": []
-  },
-  {
-    "id": "comment-filter",
-    "type": "comment",
-    "z": "ambientika-tab",
-    "name": "ââ FILTER ALARM NOTIFICATION ââ",
-    "info": "",
-    "x": 180,
-    "y": 980,
-    "wires": []
-  },
-  {
-    "id": "mqtt-filter-watch",
-    "type": "mqtt in",
-    "z": "ambientika-tab",
-    "name": "Watch Filter Alarm",
-    "topic": "ambientika/+/filter_alarm",
-    "qos": "1",
-    "datatype": "auto-detect",
-    "broker": "mqtt-broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 140,
-    "y": 1020,
-    "wires": [
-      [
-        "filter-alarm-check"
-      ]
-    ]
-  },
-  {
-    "id": "filter-alarm-check",
-    "type": "switch",
-    "z": "ambientika-tab",
-    "name": "Filter Alarm?",
-    "property": "payload",
-    "propertyType": "msg",
-    "rules": [
-      {
-        "t": "eq",
-        "v": "true",
-        "vt": "str"
-      },
-      {
-        "t": "eq",
-        "v": true,
-        "vt": "bool"
-      }
-    ],
-    "checkall": "false",
-    "repair": false,
-    "outputs": 2,
-    "x": 350,
-    "y": 1020,
-    "wires": [
-      [
-        "notify-filter-alarm"
-      ],
-      [
-        "notify-filter-alarm"
-      ]
-    ]
-  },
-  {
-    "id": "notify-filter-alarm",
-    "type": "function",
-    "z": "ambientika-tab",
-    "name": "Build Filter Notification",
-    "func": "const serial = msg.topic.split('/')[1];\nmsg.payload = {\n    title: 'Ambientika Filter Service',\n    message: 'Device ' + serial + ' requires filter maintenance. Please replace or clean the filter.',\n    priority: 'high'\n};\nmsg.topic = 'notifications/ambientika/filter';\nreturn msg;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 570,
-    "y": 1020,
-    "wires": [
-      [
-        "debug-filter-notify"
-      ]
-    ]
-  },
-  {
-    "id": "debug-filter-notify",
-    "type": "debug",
-    "z": "ambientika-tab",
-    "name": "Filter Notification",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": true,
-    "complete": "payload",
-    "targetType": "msg",
-    "statusType": "auto",
-    "x": 570,
-    "y": 1060,
-    "wires": []
-  },
-  {
-    "id": "comment-neuracell",
-    "type": "comment",
-    "z": "ambientika-tab",
-    "name": "-- NEURACELL-X (RADON + DEW POINT) --",
-    "info": "NeuraCell-X status from the bridge (ambientika/neuracell/state).",
-    "x": 180,
-    "y": 1120,
-    "wires": []
-  },
-  {
-    "id": "mqtt-neuracell-in",
-    "type": "mqtt in",
-    "z": "ambientika-tab",
-    "name": "NeuraCell-X Status",
-    "topic": "ambientika/neuracell/state",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "mqtt-broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 140,
-    "y": 1160,
-    "wires": [
-      [
-        "neuracell-logic"
-      ]
-    ]
-  },
-  {
-    "id": "neuracell-logic",
-    "type": "function",
-    "z": "ambientika-tab",
-    "name": "NeuraCell-X Logic",
-    "func": "// NeuraCell-X radon + dew-point status\nconst s = msg.payload || {};\nmsg.summary = {\n    radon_protection: !!s.radon_protection,\n    radon: s.radon,\n    dewpoint_block: !!s.dewpoint_block,\n    indoor_dew_point: s.indoor_dew_point,\n    outdoor_dew_point: s.outdoor_dew_point,\n    override_active: !!s.override_active\n};\nflow.set('neuracell', s);\n\n// Alert on radon protection or dew-point block (2nd output)\nlet alert = null;\nif (s.radon_protection) {\n    alert = { payload: { title: 'NeuraCell-X Radon Protection', message: 'Radon ' + (s.radon != null ? s.radon + ' Bq/m3' : '') + ' - radon protection active (overpressure zone).', priority: 'high' } };\n} else if (s.dewpoint_block) {\n    alert = { payload: { title: 'NeuraCell-X Dew-Point Control', message: 'Ventilation paused - outside air too humid.', priority: 'normal' } };\n}\nreturn [msg, alert];",
-    "outputs": 2,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 360,
-    "y": 1160,
-    "wires": [
-      [
-        "debug-neuracell"
-      ],
-      [
-        "neuracell-notify"
-      ]
-    ]
-  },
-  {
-    "id": "debug-neuracell",
-    "type": "debug",
-    "z": "ambientika-tab",
-    "name": "NeuraCell-X Status",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": true,
-    "complete": "summary",
-    "targetType": "msg",
-    "statusType": "auto",
-    "x": 590,
-    "y": 1140,
-    "wires": []
-  },
-  {
-    "id": "neuracell-notify",
-    "type": "debug",
-    "z": "ambientika-tab",
-    "name": "NeuraCell-X Alert",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": true,
-    "complete": "payload",
-    "targetType": "msg",
-    "statusType": "auto",
-    "x": 590,
-    "y": 1180,
-    "wires": []
-  }
+    {
+        "id": "ambientika-tab",
+        "type": "tab",
+        "label": "Ambientika",
+        "disabled": false,
+        "info": "Ambientika ventilation units via the Ambientika MQTT Bridge.\nNeeds: the bridge running and connected to your MQTT broker.\nSee: https://github.com/ambientika-eu/ambientika-mqtt-bridge"
+    },
+    {
+        "id": "ambientika-broker",
+        "type": "mqtt-broker",
+        "name": "Local MQTT Broker",
+        "broker": "localhost",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "comment-intro",
+        "type": "comment",
+        "z": "ambientika-tab",
+        "name": "Ambientika MQTT Bridge (powered by NeuraCell-X) - Node-RED flow",
+        "info": "This flow works with the Ambientika MQTT Bridge.\n\n1. The bridge is running (see its README).\n2. Edit the node \"Local MQTT Broker\" if your broker is not on localhost:1883.\n3. Commands go to the first Master that reports. To choose another unit, enter its serial number in \"Use this unit\" and press its button.\n\nTopics:\n- Values: ambientika/<serial>/state (JSON)\n- Commands: ambientika/<serial>/set/<attribute> or JSON on ambientika/<serial>/set",
+        "x": 190,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "comment-status",
+        "type": "comment",
+        "z": "ambientika-tab",
+        "name": "-- VALUES OF THE UNITS --",
+        "info": "",
+        "x": 190,
+        "y": 90,
+        "wires": []
+    },
+    {
+        "id": "mqtt-state-in",
+        "type": "mqtt in",
+        "z": "ambientika-tab",
+        "name": "Unit state",
+        "topic": "ambientika/+/state",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "ambientika-broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 130,
+        "wires": [
+            [
+                "parse-state",
+                "debug-state"
+            ]
+        ]
+    },
+    {
+        "id": "parse-state",
+        "type": "function",
+        "z": "ambientika-tab",
+        "name": "Read state",
+        "func": "// Topic: ambientika/<serial>/state - all values of one unit as JSON.\nconst serial = msg.topic.split('/')[1];\nif (serial === 'neuracell' || serial === 'bridge') return null;   // not a unit\nconst s = msg.payload;\nif (!s || typeof s !== 'object') return null;\n\nconst units = flow.get('ambientika_units') || {};\nunits[serial] = s;\nflow.set('ambientika_units', units);\n\n// The buttons of this flow command one unit: the one chosen with \"Use this unit\",\n// otherwise the first Master that reports. A coupled Slave runs with its Master,\n// so commands belong on the Master.\nconst isSlave = String(s.device_role || '').startsWith('Slave');\nif (!flow.get('ambientika_serial') && !isSlave) {\n    flow.set('ambientika_serial', serial);\n}\n\nmsg.serial = serial;\nmsg.summary = {\n    serial: serial,\n    role: s.device_role,\n    mode: s.operating_mode,\n    fan_speed: s.fan_speed,\n    temperature: s.temperature + ' °C',\n    humidity: s.humidity + ' %',\n    air_quality: s.air_quality,\n    filter: s.filters_status,\n    humidity_alarm: s.humidity_alarm\n};\nnode.status({ text: serial + ': ' + s.operating_mode + ' / ' + s.fan_speed });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 370,
+        "y": 130,
+        "wires": [
+            [
+                "dashboard-update"
+            ]
+        ]
+    },
+    {
+        "id": "dashboard-update",
+        "type": "debug",
+        "z": "ambientika-tab",
+        "name": "State summary",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "summary",
+        "targetType": "msg",
+        "statusType": "auto",
+        "x": 590,
+        "y": 130,
+        "wires": []
+    },
+    {
+        "id": "debug-state",
+        "type": "debug",
+        "z": "ambientika-tab",
+        "name": "Raw state (JSON)",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusType": "auto",
+        "x": 370,
+        "y": 170,
+        "wires": []
+    },
+    {
+        "id": "comment-target",
+        "type": "comment",
+        "z": "ambientika-tab",
+        "name": "-- WHICH UNIT THE BUTTONS COMMAND --",
+        "info": "",
+        "x": 190,
+        "y": 230,
+        "wires": []
+    },
+    {
+        "id": "inject-target",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Use this unit (enter serial, empty = first Master)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "str",
+        "x": 250,
+        "y": 270,
+        "wires": [
+            [
+                "set-target"
+            ]
+        ]
+    },
+    {
+        "id": "set-target",
+        "type": "function",
+        "z": "ambientika-tab",
+        "name": "Set target unit",
+        "func": "// Enter the serial number in the inject node on the left and press its button.\n// An empty value goes back to \"the first Master that reports\".\nconst serial = String(msg.payload || '').trim();\nif (serial) {\n    flow.set('ambientika_serial', serial);\n    node.status({ text: serial });\n} else {\n    flow.set('ambientika_serial', undefined);\n    node.status({ text: 'first Master' });\n}\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 590,
+        "y": 270,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "comment-control",
+        "type": "comment",
+        "z": "ambientika-tab",
+        "name": "-- OPERATING MODE --",
+        "info": "",
+        "x": 190,
+        "y": 330,
+        "wires": []
+    },
+    {
+        "id": "inject-mode-smart",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Mode: Smart (recommended)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Smart",
+        "payloadType": "str",
+        "x": 170,
+        "y": 370,
+        "wires": [
+            [
+                "set-mode"
+            ]
+        ]
+    },
+    {
+        "id": "inject-mode-auto",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Mode: Auto",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Auto",
+        "payloadType": "str",
+        "x": 170,
+        "y": 410,
+        "wires": [
+            [
+                "set-mode"
+            ]
+        ]
+    },
+    {
+        "id": "inject-mode-night",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Mode: Night",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Night",
+        "payloadType": "str",
+        "x": 170,
+        "y": 450,
+        "wires": [
+            [
+                "set-mode"
+            ]
+        ]
+    },
+    {
+        "id": "inject-mode-timed",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Extraction for 20 minutes",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "TimedExpulsion",
+        "payloadType": "str",
+        "x": 170,
+        "y": 490,
+        "wires": [
+            [
+                "set-mode"
+            ]
+        ]
+    },
+    {
+        "id": "inject-mode-off",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Mode: Off",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Off",
+        "payloadType": "str",
+        "x": 170,
+        "y": 530,
+        "wires": [
+            [
+                "set-mode"
+            ]
+        ]
+    },
+    {
+        "id": "set-mode",
+        "type": "function",
+        "z": "ambientika-tab",
+        "name": "Build mode command",
+        "func": "const serial = flow.get('ambientika_serial');\nif (!serial) {\n    node.warn('No unit known yet: wait for the first state message or choose one with \"Use this unit\".');\n    return null;\n}\n// Accepted: Smart, Auto, ManualHeatRecovery, Night, AwayHome, Surveillance,\n// TimedExpulsion, Expulsion, Intake, MasterSlaveFlow, SlaveMasterFlow, Off\nmsg.topic = 'ambientika/' + serial + '/set/operating_mode';\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 450,
+        "wires": [
+            [
+                "mqtt-cmd-out",
+                "debug-cmd"
+            ]
+        ]
+    },
+    {
+        "id": "comment-fan",
+        "type": "comment",
+        "z": "ambientika-tab",
+        "name": "-- FAN SPEED (with manual heat recovery) --",
+        "info": "",
+        "x": 190,
+        "y": 590,
+        "wires": []
+    },
+    {
+        "id": "inject-fan-low",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Fan speed: Low",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Low",
+        "payloadType": "str",
+        "x": 170,
+        "y": 630,
+        "wires": [
+            [
+                "set-fan-speed"
+            ]
+        ]
+    },
+    {
+        "id": "inject-fan-medium",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Fan speed: Medium",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Medium",
+        "payloadType": "str",
+        "x": 170,
+        "y": 670,
+        "wires": [
+            [
+                "set-fan-speed"
+            ]
+        ]
+    },
+    {
+        "id": "inject-fan-high",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Fan speed: High",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "High",
+        "payloadType": "str",
+        "x": 170,
+        "y": 710,
+        "wires": [
+            [
+                "set-fan-speed"
+            ]
+        ]
+    },
+    {
+        "id": "set-fan-speed",
+        "type": "function",
+        "z": "ambientika-tab",
+        "name": "Build fan command",
+        "func": "const serial = flow.get('ambientika_serial');\nif (!serial) {\n    node.warn('No unit known yet: wait for the first state message or choose one with \"Use this unit\".');\n    return null;\n}\n// In Smart and Auto the unit chooses its fan speed itself. A fixed fan speed\n// therefore goes together with manual heat recovery: two messages, the mode first.\nreturn [[\n    { topic: 'ambientika/' + serial + '/set/operating_mode', payload: 'ManualHeatRecovery' },\n    { topic: 'ambientika/' + serial + '/set/fan_speed', payload: msg.payload }\n]];",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 670,
+        "wires": [
+            [
+                "mqtt-cmd-out",
+                "debug-cmd"
+            ]
+        ]
+    },
+    {
+        "id": "comment-humidity",
+        "type": "comment",
+        "z": "ambientika-tab",
+        "name": "-- HUMIDITY LEVEL --",
+        "info": "",
+        "x": 190,
+        "y": 770,
+        "wires": []
+    },
+    {
+        "id": "inject-humidity-dry",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Humidity level: Dry",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Dry",
+        "payloadType": "str",
+        "x": 170,
+        "y": 810,
+        "wires": [
+            [
+                "set-humidity"
+            ]
+        ]
+    },
+    {
+        "id": "inject-humidity-normal",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Humidity level: Normal",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Normal",
+        "payloadType": "str",
+        "x": 170,
+        "y": 850,
+        "wires": [
+            [
+                "set-humidity"
+            ]
+        ]
+    },
+    {
+        "id": "inject-humidity-moist",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Humidity level: Moist",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Moist",
+        "payloadType": "str",
+        "x": 170,
+        "y": 890,
+        "wires": [
+            [
+                "set-humidity"
+            ]
+        ]
+    },
+    {
+        "id": "set-humidity",
+        "type": "function",
+        "z": "ambientika-tab",
+        "name": "Build humidity command",
+        "func": "const serial = flow.get('ambientika_serial');\nif (!serial) {\n    node.warn('No unit known yet: wait for the first state message or choose one with \"Use this unit\".');\n    return null;\n}\n// The threshold of the unit's humidity sensor: Dry, Normal or Moist.\nmsg.topic = 'ambientika/' + serial + '/set/humidity_level';\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 850,
+        "wires": [
+            [
+                "mqtt-cmd-out",
+                "debug-cmd"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt-cmd-out",
+        "type": "mqtt out",
+        "z": "ambientika-tab",
+        "name": "Send command",
+        "topic": "",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "ambientika-broker",
+        "x": 680,
+        "y": 620,
+        "wires": []
+    },
+    {
+        "id": "debug-cmd",
+        "type": "debug",
+        "z": "ambientika-tab",
+        "name": "Command sent",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "true",
+        "targetType": "msg",
+        "statusType": "auto",
+        "x": 680,
+        "y": 670,
+        "wires": []
+    },
+    {
+        "id": "comment-automation",
+        "type": "comment",
+        "z": "ambientika-tab",
+        "name": "-- EXAMPLES: SCHEDULE --",
+        "info": "",
+        "x": 190,
+        "y": 950,
+        "wires": []
+    },
+    {
+        "id": "night-mode-schedule",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Night mode at 22:00",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "0 22 * * *",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Night",
+        "payloadType": "str",
+        "x": 170,
+        "y": 990,
+        "wires": [
+            [
+                "set-mode-schedule"
+            ]
+        ]
+    },
+    {
+        "id": "day-mode-schedule",
+        "type": "inject",
+        "z": "ambientika-tab",
+        "name": "Smart mode at 07:00",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "0 7 * * *",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Smart",
+        "payloadType": "str",
+        "x": 170,
+        "y": 1030,
+        "wires": [
+            [
+                "set-mode-schedule"
+            ]
+        ]
+    },
+    {
+        "id": "set-mode-schedule",
+        "type": "function",
+        "z": "ambientika-tab",
+        "name": "Schedule mode command",
+        "func": "const serial = flow.get('ambientika_serial');\nif (!serial) {\n    node.warn('No unit known yet: wait for the first state message or choose one with \"Use this unit\".');\n    return null;\n}\nmsg.topic = 'ambientika/' + serial + '/set/operating_mode';\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 1010,
+        "wires": [
+            [
+                "mqtt-cmd-out-schedule"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt-cmd-out-schedule",
+        "type": "mqtt out",
+        "z": "ambientika-tab",
+        "name": "Scheduled command",
+        "topic": "",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "ambientika-broker",
+        "x": 680,
+        "y": 1010,
+        "wires": []
+    },
+    {
+        "id": "comment-filter",
+        "type": "comment",
+        "z": "ambientika-tab",
+        "name": "-- FILTER MAINTENANCE NOTIFICATION --",
+        "info": "",
+        "x": 190,
+        "y": 1090,
+        "wires": []
+    },
+    {
+        "id": "mqtt-filter-watch",
+        "type": "mqtt in",
+        "z": "ambientika-tab",
+        "name": "Watch filter",
+        "topic": "ambientika/+/state",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "ambientika-broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 1130,
+        "wires": [
+            [
+                "filter-check"
+            ]
+        ]
+    },
+    {
+        "id": "filter-check",
+        "type": "function",
+        "z": "ambientika-tab",
+        "name": "Filter maintenance due?",
+        "func": "// filter_status_num in the state: 0 good, 1 medium, 2 bad (maintenance due).\n// One notification when maintenance becomes due, not one per state message.\nconst serial = msg.topic.split('/')[1];\nconst s = msg.payload;\nif (!s || typeof s !== 'object' || typeof s.filter_status_num !== 'number') return null;\n\nconst seen = flow.get('ambientika_filter_due') || {};\nconst due = s.filter_status_num >= 2;\nconst before = seen[serial];\nseen[serial] = due;\nflow.set('ambientika_filter_due', seen);\nif (!due || before === true) return null;\n\nmsg.payload = {\n    title: 'Ambientika filter maintenance',\n    message: 'Unit ' + serial + ': please clean or replace the filters, then reset the filter indicator.',\n    priority: 'high'\n};\nmsg.topic = 'notifications/ambientika/filter';\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 1130,
+        "wires": [
+            [
+                "debug-filter-notify"
+            ]
+        ]
+    },
+    {
+        "id": "debug-filter-notify",
+        "type": "debug",
+        "z": "ambientika-tab",
+        "name": "Filter notification",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusType": "auto",
+        "x": 680,
+        "y": 1130,
+        "wires": []
+    },
+    {
+        "id": "comment-availability",
+        "type": "comment",
+        "z": "ambientika-tab",
+        "name": "-- UNIT OR BRIDGE OFFLINE NOTIFICATION --",
+        "info": "",
+        "x": 190,
+        "y": 1210,
+        "wires": []
+    },
+    {
+        "id": "mqtt-availability-watch",
+        "type": "mqtt in",
+        "z": "ambientika-tab",
+        "name": "Watch availability",
+        "topic": "ambientika/+/availability",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "ambientika-broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 1250,
+        "wires": [
+            [
+                "availability-check"
+            ]
+        ]
+    },
+    {
+        "id": "availability-check",
+        "type": "function",
+        "z": "ambientika-tab",
+        "name": "Offline or back online?",
+        "func": "// ambientika/<serial>/availability and ambientika/bridge/availability: online / offline.\nconst serial = msg.topic.split('/')[1];\nif (serial === 'neuracell') return null;\nconst online = String(msg.payload).trim() !== 'offline';\nconst seen = flow.get('ambientika_online') || {};\nconst before = seen[serial];\nseen[serial] = online;\nflow.set('ambientika_online', seen);\nif (before === online || (before === undefined && online)) return null;\n\nconst who = serial === 'bridge' ? 'The Ambientika MQTT Bridge' : 'Unit ' + serial;\nmsg.payload = {\n    title: 'Ambientika',\n    message: who + (online ? ' is back online.' : ' is offline.'),\n    priority: online ? 'normal' : 'high'\n};\nmsg.topic = 'notifications/ambientika/availability';\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 1250,
+        "wires": [
+            [
+                "debug-availability-notify"
+            ]
+        ]
+    },
+    {
+        "id": "debug-availability-notify",
+        "type": "debug",
+        "z": "ambientika-tab",
+        "name": "Availability notification",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusType": "auto",
+        "x": 680,
+        "y": 1250,
+        "wires": []
+    },
+    {
+        "id": "comment-neuracell",
+        "type": "comment",
+        "z": "ambientika-tab",
+        "name": "-- NEURACELL-X (RADON + DEW POINT) --",
+        "info": "",
+        "x": 190,
+        "y": 1330,
+        "wires": []
+    },
+    {
+        "id": "mqtt-neuracell-in",
+        "type": "mqtt in",
+        "z": "ambientika-tab",
+        "name": "NeuraCell-X status",
+        "topic": "ambientika/neuracell/state",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "ambientika-broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 1370,
+        "wires": [
+            [
+                "neuracell-logic"
+            ]
+        ]
+    },
+    {
+        "id": "neuracell-logic",
+        "type": "function",
+        "z": "ambientika-tab",
+        "name": "NeuraCell-X logic",
+        "func": "// NeuraCell-X radon + dew-point status\nconst s = msg.payload || {};\nmsg.summary = {\n    radon_protection: !!s.radon_protection,\n    radon: s.radon,\n    dewpoint_block: !!s.dewpoint_block,\n    indoor_dew_point: s.indoor_dew_point,\n    outdoor_dew_point: s.outdoor_dew_point,\n    override_active: !!s.override_active\n};\nflow.set('neuracell', s);\n\n// Second output: one alert when radon protection or the dew-point block starts.\nconst now = s.radon_protection ? 'radon' : (s.dewpoint_block ? 'dewpoint' : 'none');\nconst before = flow.get('neuracell_alert');\nflow.set('neuracell_alert', now);\nlet alert = null;\nif (now !== before && now === 'radon') {\n    alert = { payload: { title: 'NeuraCell-X Radon Protection', message: 'Radon ' + (s.radon != null ? s.radon + ' Bq/m3' : '') + ' - radon protection active (overpressure zone).', priority: 'high' } };\n} else if (now !== before && now === 'dewpoint') {\n    alert = { payload: { title: 'NeuraCell-X Dew-Point Control', message: 'Ventilation paused - outside air too humid.', priority: 'normal' } };\n}\nreturn [msg, alert];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 1370,
+        "wires": [
+            [
+                "debug-neuracell"
+            ],
+            [
+                "neuracell-notify"
+            ]
+        ]
+    },
+    {
+        "id": "debug-neuracell",
+        "type": "debug",
+        "z": "ambientika-tab",
+        "name": "NeuraCell-X status",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "summary",
+        "targetType": "msg",
+        "statusType": "auto",
+        "x": 680,
+        "y": 1350,
+        "wires": []
+    },
+    {
+        "id": "neuracell-notify",
+        "type": "debug",
+        "z": "ambientika-tab",
+        "name": "NeuraCell-X alert",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusType": "auto",
+        "x": 680,
+        "y": 1390,
+        "wires": []
+    }
 ]

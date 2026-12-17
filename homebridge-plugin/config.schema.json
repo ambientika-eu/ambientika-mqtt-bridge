@@ -1,0 +1,54 @@
+{
+  "pluginAlias": "AmbientikaPlugin",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Needs the [Ambientika MQTT Bridge](https://github.com/ambientika-eu/ambientika-mqtt-bridge) and an MQTT broker. The units of your Ambientika account then appear by themselves.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "Ambientika",
+        "required": true
+      },
+      "mqttHost": {
+        "title": "MQTT broker: host name or IP address",
+        "type": "string",
+        "default": "localhost",
+        "required": true
+      },
+      "mqttPort": {
+        "title": "MQTT broker: port",
+        "type": "integer",
+        "default": 1883,
+        "minimum": 1,
+        "maximum": 65535
+      },
+      "mqttUsername": {
+        "title": "MQTT user name",
+        "type": "string",
+        "description": "Leave empty if the broker allows access without a user name."
+      },
+      "mqttPassword": {
+        "title": "MQTT password",
+        "type": "string",
+        "x-schema-form": {
+          "type": "password"
+        }
+      },
+      "topicPrefix": {
+        "title": "Topic prefix of the bridge",
+        "type": "string",
+        "default": "ambientika",
+        "description": "Only change it if you changed MQTT_TOPIC_PREFIX in the bridge."
+      },
+      "discoveryPrefix": {
+        "title": "Discovery prefix of the bridge",
+        "type": "string",
+        "default": "homeassistant",
+        "description": "The room names of new units are read from here. Only change it if you changed it in the bridge."
+      }
+    }
+  }
+}

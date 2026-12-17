@@ -1,60 +1,62 @@
 {
     "name": "homebridge-ambientika",
-    "version": "1.0.3",
+    "version": "1.1.0",
     "displayName": "Ambientika",
-    "description": "Homebridge plugin for Ambientika ventilation units – Apple Home, Google Home, Amazon Alexa",
+    "description": "Homebridge plugin for Ambientika ventilation units with heat recovery: Apple Home through the Ambientika MQTT Bridge",
     "license": "MIT",
     "author": {
-          "name": "Südwind GmbH",
-          "email": "info@ambientika.eu",
-          "url": "https://www.ambientika.eu"
+        "name": "Südwind GmbH",
+        "email": "info@ambientika.eu",
+        "url": "https://www.ambientika.eu"
     },
     "homepage": "https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.md",
     "bugs": {
-          "url": "https://github.com/ambientika-eu/ambientika-mqtt-bridge/issues"
+        "url": "https://github.com/ambientika-eu/ambientika-mqtt-bridge/issues"
     },
     "keywords": [
-          "homebridge-plugin",
-          "ambientika",
-          "ventilation",
-          "homekit",
-          "apple-home",
-          "google-home",
-          "alexa",
-          "heat-recovery",
-          "lüftung",
-          "hrv",
-          "suedwind",
-          "smart-home",
-          "fan",
-          "air-quality"
+        "homebridge-plugin",
+        "ambientika",
+        "ventilation",
+        "homekit",
+        "apple-home",
+        "heat-recovery",
+        "lüftung",
+        "hrv",
+        "suedwind",
+        "smart-home",
+        "fan",
+        "air-quality"
     ],
     "main": "src/index.js",
     "engines": {
-          "node": ">=18.0.0",
-          "homebridge": ">=1.6.0"
+        "node": ">=18.0.0",
+        "homebridge": "^1.6.0 || ^2.0.0-beta.0"
     },
     "scripts": {
-          "prepublishOnly": "node -e \"console.log('Publishing homebridge-ambientika...')\"",
-          "test": "node src/index.js --test"
+        "test": "node --test"
     },
     "dependencies": {
-          "axios": "^1.6.0",
-          "mqtt": "^5.3.0"
+        "mqtt": "^5.3.0"
     },
     "peerDependencies": {
-          "homebridge": ">=1.6.0"
+        "homebridge": "^1.6.0 || ^2.0.0-beta.0"
     },
     "publishConfig": {
-          "access": "public"
+        "access": "public"
     },
     "repository": {
-          "type": "git",
-          "url": "git+https://github.com/ambientika-eu/ambientika-mqtt-bridge.git",
-          "directory": "homebridge-plugin"
+        "type": "git",
+        "url": "git+https://github.com/ambientika-eu/ambientika-mqtt-bridge.git",
+        "directory": "homebridge-plugin"
     },
     "funding": {
-          "type": "url",
-          "url": "https://www.ambientika.eu"
-    }
+        "type": "url",
+        "url": "https://www.ambientika.eu"
+    },
+    "files": [
+        "src",
+        "config.schema.json",
+        "README.md",
+        "LICENSE"
+    ]
 }

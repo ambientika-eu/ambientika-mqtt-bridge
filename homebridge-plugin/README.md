@@ -1,51 +1,52 @@
+🌐 **EN** · [DE](https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.de.md) · [IT](https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.it.md) · [FR](https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.fr.md) · [ES](https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.es.md) · [NL](https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.nl.md) · [PL](https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.pl.md) · [PT](https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.pt.md) · [SV](https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.sv.md) · [DA](https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.da.md) · [CS](https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.cs.md) · [SL](https://github.com/ambientika-eu/ambientika-mqtt-bridge/blob/main/homebridge-plugin/README.sl.md)
+
 <p align="center">
-  <img src="neuracell-x-logo.png" alt="NeuraCell-X® — AI Neural Control System (patent-pending)" width="440">
+  <img src="https://raw.githubusercontent.com/ambientika-eu/ambientika-mqtt-bridge/main/homebridge-plugin/neuracell-x-logo.png" alt="NeuraCell-X® (patent-pending)" width="440">
 </p>
 
-> **Powered by NeuraCell-X® — the patent-pending AI Neural Control System.**
-> Active radon protection and intelligent dew-point (Taupunkt) ventilation control.
+> **Powered by NeuraCell-X®** — the patent-pending AI Neural Control System (active radon protection + dew-point ventilation control).
 
 # homebridge-ambientika
 
-**Apple Home, Google Home & Amazon Alexa integration for Ambientika ventilation units**
+**Apple Home for Ambientika ventilation units**
 
-This [Homebridge](https://homebridge.io) plugin connects Ambientika ventilation units to Apple HomeKit (and via Homebridge also to Google Home and Amazon Alexa).
+This [Homebridge](https://homebridge.io) plugin brings Ambientika SMART and OFFICE into the Apple Home app. It works together with the [Ambientika MQTT Bridge](https://github.com/ambientika-eu/ambientika-mqtt-bridge#readme): the bridge reads and controls the units, the plugin shows them in HomeKit.
 
-Works via the [Ambientika MQTT Bridge](../README.md) – the bridge handles cloud communication, this plugin exposes the devices to HomeKit.
+## What you get in the Home app
 
-## Features
+Every unit of your Ambientika account appears by itself, as an air purifier with its room name:
 
-- Control ventilation mode (Auto, Manual, Night, Standby)
-- Adjust fan speed
-- Monitor humidity, supply air temperature, air quality
-- Filter alarm notification in Home app
-- Works with Siri: "Hey Siri, set ventilation to night mode"
-- Works with Google Home and Amazon Alexa via Homebridge
+| In the Home app | What it does |
+|---|---|
+| On / Off | Off is the operating mode Off. On returns to the last mode, Smart when there is none. |
+| Automatic / Manual | Automatic is the SMART mode: the unit regulates itself with its sensors. Manual is heat recovery at the fan speed you choose. |
+| Fan speed | Low, medium, high (33 / 66 / 100 %). Choosing a speed switches to manual heat recovery, because in SMART mode the unit chooses the speed itself. |
+| Humidity, temperature, air quality | The values of the unit's sensors. |
+| Filter | Shows when filter maintenance is due. |
+| NeuraCell-X® | An accessory of its own with two sensors: radon protection active, ventilation paused by the dew-point control. |
 
-## Prerequisites
+**Coupled units:** a Slave runs with its zone Master. What you set on the tile of a Slave is sent to its Master.
 
-1. **Homebridge** installed (see [homebridge.io](https://homebridge.io))
-2. **Ambientika MQTT Bridge** running and publishing to an MQTT broker
-3. **MQTT broker** (e.g. Mosquitto) accessible from your Homebridge host
+**No Response:** shown while a unit or the bridge is offline, instead of values that are no longer true.
+
+## Requirements
+
+1. The units are **set up in the Ambientika app** and work there.
+2. [Homebridge](https://homebridge.io) 1.6 or newer; 2.x works too.
+3. The [Ambientika MQTT Bridge](https://github.com/ambientika-eu/ambientika-mqtt-bridge#readme) and an MQTT broker are running.
 
 ## Installation
 
-### Via Homebridge UI (recommended)
+1. Open the Homebridge UI and go to **Plugins**.
+2. Search for **homebridge-ambientika** and install it.
+3. Enter the address of your MQTT broker in the settings of the plugin, with user name and password if your broker asks for them.
+4. Restart Homebridge. The units appear in the Home app.
 
-1. Open the Homebridge UI
-2. Go to **Plugins**
-3. Search for **homebridge-ambientika**
-4. Click **Install**
-
-### Via npm
+Without the UI: install the plugin with npm and add the platform to `config.json`:
 
 ```bash
 npm install -g homebridge-ambientika
 ```
-
-## Configuration
-
-Add to your Homebridge `config.json`:
 
 ```json
 {
@@ -56,81 +57,47 @@ Add to your Homebridge `config.json`:
       "mqttHost": "localhost",
       "mqttPort": 1883,
       "mqttUsername": "",
-      "mqttPassword": "",
-      "topicPrefix": "ambientika"
+      "mqttPassword": ""
     }
   ]
 }
 ```
 
-> **MQTT credentials are required for most brokers.** Most production setups (including the official Home Assistant Mosquitto add-on) disable anonymous MQTT access. If `mqttUsername` / `mqttPassword` are empty the plugin will not be able to subscribe to the bridge topics. Use the same MQTT user that the Ambientika MQTT Bridge uses to publish, or create a dedicated read-only user for the plugin.
+| Option | Default | Meaning |
+|---|---|---|
+| `mqttHost` | `localhost` | Host name or IP address of the MQTT broker |
+| `mqttPort` | `1883` | Port of the MQTT broker |
+| `mqttUsername`, `mqttPassword` | | Login of the MQTT broker; empty if it allows access without one |
+| `topicPrefix` | `ambientika` | Topic prefix of the bridge; only change it if you changed it there |
+| `discoveryPrefix` | `homeassistant` | Where the plugin reads the room names of new units (discovery prefix of the bridge) |
 
-### Configuration Options
+## Siri
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `mqttHost` | string | `localhost` | MQTT broker hostname or IP |
-| `mqttPort` | number | `1883` | MQTT broker port |
-| `mqttUsername` | string | `` | MQTT username (**required** for most brokers) |
-| `mqttPassword` | string | `` | MQTT password (**required** for most brokers) |
-| `topicPrefix` | string | `ambientika` | MQTT topic prefix (must match bridge config) |
+Siri understands the usual commands, for example:
 
-## HomeKit Accessories
-
-Each Ambientika device appears as an **Air Purifier** accessory in the Home app with:
-
-- **Active / Inactive** – turns ventilation on (Auto) or off (Standby)
-- **Auto / Manual mode** – switches between sensor-driven and manual control
-- **Fan speed** – Low / Medium / High (shown as rotation speed %)
-- **Humidity sensor** – current room humidity
-- **Temperature sensor** – supply air temperature
-- **Air quality sensor** – air quality index (maps to HomeKit levels)
-- **Filter maintenance** – shows alert when filter needs service
-
-## Siri Commands
-
-- "Hey Siri, turn on ventilation"
-- "Hey Siri, set ventilation to automatic"
+- "Hey Siri, turn off the ventilation."
 - "Hey Siri, what is the humidity in the bedroom?"
 
-## Architecture
+## Google Home and Amazon Alexa
 
-```
-Ambientika Cloud
-      |
-      v
-Ambientika MQTT Bridge  (Python, polls cloud API)
-      |
-      v
-MQTT Broker  (Mosquitto)
-      |
-      v
-homebridge-ambientika  (this plugin, subscribes to MQTT)
-      |
-      v
-Homebridge  ->  Apple HomeKit / Google Home / Amazon Alexa
-```
+For Google Home and Amazon Alexa use [matterbridge-ambientika](https://github.com/ambientika-eu/matterbridge-ambientika) (Matter): there the fan with its steps and the sensors are available. The Homebridge add-ons for Google and Alexa pass on only a part of an air purifier: `homebridge-alexa` on/off and the temperature, `homebridge-gsh` the temperature and the humidity.
+
+## With the cloud or without
+
+The Ambientika MQTT Bridge reads and controls the units through the Ambientika cloud, so it needs internet access.
+
+For power users who want to be independent of our servers: the plugin works unchanged with the [Ambientika Local App](https://github.com/ambientika-eu/ambientika-local-app) in its local mode (`HA_DISCOVERY_PROFILE=addon`). The units then talk directly to your home server, entirely without the cloud. In local mode, please use the tile of the Master for a coupled zone.
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| No unit appears | Check the address and the login of the MQTT broker in the settings of the plugin, and that the bridge is running. The Homebridge log shows `Connected to MQTT broker`. |
+| A unit shows "No Response" | The unit or the bridge is offline. Check the unit in the Ambientika app and the log of the bridge. |
+| A unit is called `Ambientika <serial>` | Its room name was not available when the unit was added. Rename it in the Home app. |
 
 ## License
 
 MIT
 
----
-
-## NeuraCell-X® — patent-pending radon & dew-point protection
-
-![NeuraCell-X®](neuracell-x-logo.png)
-
-This component surfaces the live status of **NeuraCell-X®**, the *patent-pending* AI Neural
-Control System built into the Ambientika MQTT Bridge:
-
-- **Radon protection:** when the radon meter alarms, NeuraCell-X® takes over the fans and
-  controls them so that an overpressure zone builds up in the room.
-- **Dew-point control (Taupunktsteuerung):** when ventilating would raise indoor
-  humidity, the units switch **off**; when conditions are favourable again, ventilation
-  is released.
-- Once all protections clear, NeuraCell-X® returns to normal control.
-
-**Exposed as a `NeuraCell-X` accessory** with two occupancy sensors: *Radon Protection* (detected = active) and *Dew-Point Block* (detected = ventilation blocked).
-
-*NeuraCell-X® and PhaseCell-X® are registered trademarks of Südwind / Ambientika. Patent pending.*
+*NeuraCell-X&reg; is a registered trademark of S&uuml;dwind / Ambientika. Patent pending.*
