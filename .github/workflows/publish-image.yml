@@ -2,7 +2,7 @@ name: Publish standalone image (GHCR)
 
 # Builds the standalone bridge image (root Dockerfile) for amd64 and arm64
 # (Raspberry Pi 4/5 and other 64-bit ARM boards) and pushes it to GitHub
-# Container Registry whenever a release is published. Also runnable by hand
+# Container Registry whenever a release of the bridge (tag v...) is published. Also runnable by hand
 # (workflow_dispatch) for a chosen tag/branch.
 on:
   release:
@@ -19,6 +19,9 @@ permissions:
 
 jobs:
   publish:
+    # Only releases of the bridge itself (v1.6.37). A release of another part of this
+    # repository, such as homebridge-v1.1.0, must not build and re-tag the bridge image.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
