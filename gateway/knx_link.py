@@ -83,8 +83,16 @@ class KnxLink:
     def __init__(self, gw):
         self.i18n = gw.i18n
         self.gw = gw
-        self.main = int(env("KNX_MAIN_GROUP", "5"))
-        self.first_middle = int(env("KNX_FIRST_MIDDLE_GROUP", "0"))
+        try:
+            self.main = int(env("KNX_MAIN_GROUP", "5"))
+            self.first_middle = int(env("KNX_FIRST_MIDDLE_GROUP", "0"))
+        except ValueError:
+            raise ValueError("KNX_MAIN_GROUP and KNX_FIRST_MIDDLE_GROUP must be numbers") from None
+        if not 0 <= self.main <= 31 or not 0 <= self.first_middle <= 7:
+            raise ValueError("KNX_MAIN_GROUP must be 0 to 31 and KNX_FIRST_MIDDLE_GROUP 0 to 7")
+        # a main group has the middle groups 0 to 7, each holds 12 units
+        self.capacity = (8 - self.first_middle) * UNITS_PER_MIDDLE
+        self._full = set()          # units that got no block, each reported once
         self.state_file = env("KNX_STATE_FILE", "/data/knx_units.json")
         self.resend_s = max(0.0, float(env("KNX_RESEND_MINUTES", "60"))) * 60
         self.index = {}             # serial -> block number, 0-based
@@ -103,7 +111,8 @@ class KnxLink:
         try:
             with open(self.state_file, encoding="utf-8") as fh:
                 data = json.load(fh)
-            self.index = {str(k): int(v) for k, v in data.items() if isinstance(v, int) and v >= 0}
+            self.index = {str(k): int(v) for k, v in data.items()
+                          if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < self.capacity}
         except FileNotFoundError:
             pass
         except Exception as exc:
@@ -123,11 +132,19 @@ class KnxLink:
                             "change after a restart - mount a volume at /data.", self.state_file, exc)
 
     def block(self, serial):
+        """Number of the unit's address block; None when the main group is full."""
         if serial not in self.index:
             used = set(self.index.values())
             n = 0
             while n in used:
                 n += 1
+            if n >= self.capacity:
+                if serial not in self._full:
+                    self._full.add(serial)
+                    log.warning("KNX: no group addresses left for unit %s - main group %d holds %d units from middle "
+                                "group %d on. It stays reachable over Loxone, openHAB and HTTP.",
+                                serial, self.main, self.capacity, self.first_middle)
+                return None
             self.index[serial] = n
             self._save()
             self._map(serial)
@@ -268,7 +285,8 @@ class KnxLink:
             vals = self.gw.neuracell_numbers()
             pairs = [(self.neuracell_ga(offset), vals.get(key), dpt) for offset, key, dpt, _ in NEURACELL]
         else:
-            self.block(serial)
+            if self.block(serial) is None:
+                return
             vals = self.values(serial)
             pairs = [(self.ga(serial, offset), vals.get(key), dpt)
                      for offset, key, dpt, direction, _ in FUNCTIONS if direction == "r"]
@@ -334,7 +352,8 @@ class KnxLink:
         t = self.i18n[lang]
         rows = []
         for u in self.gw.sorted_units():
-            self.block(u.serial)
+            if self.block(u.serial) is None:
+                continue
             for offset, key, dpt, direction, text in FUNCTIONS:
                 title = self._title(text, key.split(":")[0], lang)
                 if key.startswith("mode:"):

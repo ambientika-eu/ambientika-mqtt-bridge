@@ -159,6 +159,7 @@ Befehle: `operating_mode` (Name oder 0-11), `fan_speed` (`Low`, `Medium`, `High`
 |---|---|---|
 | `MQTT_HOST`, `MQTT_PORT` | `mosquitto`, `1883` | der MQTT-Broker, den die Bridge nutzt |
 | `MQTT_USER`, `MQTT_PASSWORD` | | Anmeldung am Broker |
+| `MQTT_PUBLIC_HOST` | | Adresse des Brokers, die in die openHAB-Dateien geschrieben wird, falls openHAB ihn unter einer anderen erreicht |
 | `MQTT_TOPIC_PREFIX` | `ambientika` | Topic-Präfix der Bridge |
 | `DISCOVERY_PREFIX` | `homeassistant` | von dort werden die Raumnamen gelesen |
 | `HTTP_PORT` | `8099` | Port der Startseite |
@@ -169,9 +170,11 @@ Befehle: `operating_mode` (Name oder 0-11), `fan_speed` (`Low`, `Medium`, `High`
 | `KNX_CONNECTION` | | `tunneling`, `tunneling_tcp`, `routing` oder `automatic`; leer = Tunnel, wenn eine Adresse angegeben ist, sonst automatisch |
 | `KNX_ROUTE_BACK` | `false` | `true`, wenn das Gateway hinter NAT läuft (Docker-Netzwerk) |
 | `KNX_LOCAL_IP`, `KNX_INDIVIDUAL_ADDRESS` | | eigene Netzwerkadresse und KNX-Adresse, für Routing |
-| `KNX_MAIN_GROUP`, `KNX_FIRST_MIDDLE_GROUP` | `5`, `0` | wo die Adressblöcke beginnen |
+| `KNX_MAIN_GROUP`, `KNX_FIRST_MIDDLE_GROUP` | `5`, `0` | wo die Adressblöcke beginnen. Eine Mittelgruppe fasst 12 Geräte, eine Hauptgruppe ab Mittelgruppe 0 also 96; weitere Geräte bleiben über Loxone, openHAB und HTTP erreichbar |
 | `KNX_STATE_FILE` | `/data/knx_units.json` | merkt sich den Block jedes Geräts |
 | `KNX_RESEND_MINUTES` | `60` | wie oft alle Statuswerte neu gesendet werden; 0 = nur bei Änderung |
+| `KNX_RATE_LIMIT` | `10` | höchstens so viele Telegramme pro Sekunde an den Bus; 0 = ohne Begrenzung |
+| `KNX_MULTICAST_GROUP` | `224.0.23.12` | Multicast-Adresse für KNXnet/IP-Routing |
 | `LOG_LEVEL` | `INFO` | `DEBUG` zeigt jede HTTP-Anfrage |
 
 ## Mit oder ohne Cloud
@@ -195,11 +198,21 @@ erreichbar. `HTTP_USER` und `HTTP_PASSWORD` schützen es vor anderen Geräten in
 - Gegen die lokale Bridge der Ambientika Local App mit einem simulierten Gerät, ganz ohne Cloud.
 - openHAB: die erzeugten Dateien in einem echten openHAB 5.0.1 - Things online, Werte, Befehle, Filter-Reset, Sitemap.
 - KNX: gegen einen zweiten KNX-Stack über KNXnet/IP-Routing - Statuswerte, Befehle, Leseanfragen, Neustart.
+- Härtetest mit echtem Broker: Raumnamen mit Sonderzeichen in allen Vorlagen und 12 Sprachen, kaputte
+  MQTT-Meldungen, ungültige Befehle, Anmeldung, ein Broker, der ausfällt und wiederkommt, 110 Geräte, viele Abfragen
+  gleichzeitig.
 
 Noch nicht getestet: der Import der Vorlagen in Loxone Config und ein echter Miniserver, der Import der
 Adressdatei in der ETS und eine echte KNX-Anlage. Die Vorlagen folgen dem Format, das das LoxBerry-Projekt für
 Loxone Config erzeugt. Bitte melden Sie Ihre Erfahrung als
 [Issue](https://github.com/ambientika-eu/ambientika-mqtt-bridge/issues) oder an info@ambientika.eu.
+
+## Versionen
+
+- 1.0.1 - Robuster: Raumnamen mit Zeilenumbruch oder Rückstrich zerstören die openHAB-Dateien nicht mehr, ein
+  kaputter Wert (NaN) in einer Meldung blockiert die Seiten nicht mehr, mehr als 96 Geräte ergeben keine ungültigen
+  KNX-Gruppenadressen mehr, viele Abfragen im selben Moment werden ohne Wartezeit beantwortet.
+- 1.0.0 - Erste Version: Loxone-Vorlagen, openHAB-Dateien, KNX, HTTP.
 
 ## Lizenz
 

@@ -74,6 +74,41 @@ class Values(unittest.TestCase):
         self.assertEqual(gw.neuracell_numbers()["dewpoint_block"], 1)
 
 
+class Robustness(unittest.TestCase):
+    def test_nan_and_infinity_never_reach_a_value(self):
+        gw = gateway()
+        gw._handle("ambientika/%s/state" % MASTER,
+                   '{"operating_mode":"Smart","temperature":NaN,"humidity":Infinity,"operating_mode_num":NaN,'
+                   '"fan_speed_num":-Infinity,"filter_status_num":NaN,"filters_status":"Bad","nested":{"x":[1e999]}}')
+        n = gw.units[MASTER].numbers()
+        self.assertEqual((n["temp"], n["humidity"], n["operating_mode"], n["fan_speed"], n["filter"]), (None, None, 0, None, 2))
+        json.dumps(gw.api_units(), allow_nan=False)             # raises if a NaN was left anywhere
+        self.assertNotIn("nan", g.Gateway.lox_lines(n).lower())
+        gw._handle("ambientika/neuracell/state", '{"radon": NaN, "radon_protection": true}')
+        self.assertEqual(gw.neuracell_numbers(), {"radon_protection": 1, "dewpoint_block": 0, "radon": None})
+        gw.page("http://x", "en")
+
+    def test_room_names_stay_on_one_line(self):
+        gw = gateway()
+        gw._handle("homeassistant/button/x/config", json.dumps({"device": {"identifiers": [MASTER], "name": "  Flur\n\tOG\x00 1 "}}))
+        self.assertEqual(gw.units[MASTER].label, "Flur OG 1")
+        gw._handle("homeassistant/button/x/config", json.dumps({"device": {"identifiers": [MASTER], "name": "\n \t"}}))
+        self.assertEqual(gw.units[MASTER].label, "Flur OG 1")    # an empty name changes nothing
+        for junk in ("x", "[]", '"text"', "null", "5", '{"device":5}', '{"device":{"identifiers":"%s","name":"X"}}' % MASTER,
+                     '{"device":{"identifiers":[5],"name":"X"}}', '{"device":{"identifiers":["%s"],"name":5}}' % MASTER):
+            gw._handle("homeassistant/button/x/config", junk)   # must neither raise nor rename
+        self.assertEqual(gw.units[MASTER].label, "Flur OG 1")
+
+    def test_texts_cannot_break_the_openhab_files(self):
+        gw = gateway()
+        gw._handle("homeassistant/button/x/config", json.dumps({"device": {"identifiers": [MASTER], "name": 'Keller "Nord"\\'}}))
+        for text in (gw.oh_things('x", evil="1', "en"), gw.oh_items("en"), gw.oh_sitemap("en")):
+            for line in text.split("\n"):
+                self.assertEqual(line.count('"') % 2, 0, line)
+                self.assertNotIn('\\"', line)
+        self.assertIn("Keller 'Nord'/", gw.oh_items("en"))
+
+
 class Commands(unittest.TestCase):
     def send(self, serial, **params):
         gw = gateway()
@@ -201,6 +236,32 @@ class Knx(unittest.TestCase):
         self.assertEqual(encode("1.001", 1).value, 1)
         self.assertEqual(encode("5.010", 3).value, (3,))
         self.assertIsNone(encode("5.010", 999))
+
+    def test_a_full_main_group_gives_no_invalid_addresses(self):
+        import os
+        import tempfile
+        os.environ["KNX_STATE_FILE"] = os.path.join(tempfile.mkdtemp(), "knx.json")
+        os.environ["KNX_FIRST_MIDDLE_GROUP"] = "7"              # room for 12 units only
+        try:
+            from knx_link import KnxLink
+            gw = gateway()
+            for i in range(20):
+                gw._handle("ambientika/UNIT%04d/state" % i, json.dumps(STATE))
+            knx = KnxLink(gw)
+            self.assertEqual(knx.capacity, 12)
+            rows = knx.table("en")
+            for room, title, ga, dpt, direction in rows:
+                main, middle, sub = (int(x) for x in ga.split("/"))
+                self.assertTrue(0 <= main <= 31 and 0 <= middle <= 7 and 0 <= sub <= 255, ga)
+            self.assertEqual(len(knx.index), 12)
+            self.assertEqual(len(set(r[2] for r in rows)), len(rows))
+            self.assertEqual(sum(1 for s in gw.units if knx.block(s) is None), len(gw.units) - 12)
+            os.environ["KNX_FIRST_MIDDLE_GROUP"] = "8"
+            self.assertRaises(ValueError, KnxLink, gw)
+            os.environ["KNX_FIRST_MIDDLE_GROUP"] = "x"
+            self.assertRaises(ValueError, KnxLink, gw)
+        finally:
+            del os.environ["KNX_FIRST_MIDDLE_GROUP"]
 
 
 if __name__ == "__main__":

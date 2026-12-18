@@ -14,8 +14,10 @@ bridge of the Ambientika Local App with HA_DISCOVERY_PROFILE=addon) and offers
 Start page: http://<host>:8099/
 """
 import base64
+import hmac
 import json
 import logging
+import math
 import os
 import re
 import signal
@@ -28,7 +30,7 @@ from xml.sax.saxutils import quoteattr
 
 import paho.mqtt.client as mqtt
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 log = logging.getLogger("gateway")
 
 MODES = ["Smart", "Auto", "ManualHeatRecovery", "Night", "AwayHome", "Surveillance",
@@ -56,6 +58,29 @@ def env(name, default=""):
 
 def truthy(v):
     return str(v).strip().lower() in ("1", "true", "yes", "on", "press")
+
+
+def number(v):
+    """v when it is a real, finite number (no bool, no NaN, no Infinity), otherwise None."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def clean_json(data):
+    """JSON as received, with NaN and Infinity (which json.loads accepts) replaced by None."""
+    if isinstance(data, float):
+        return data if math.isfinite(data) else None
+    if isinstance(data, dict):
+        return {k: clean_json(v) for k, v in data.items()}
+    if isinstance(data, list):
+        return [clean_json(v) for v in data]
+    return data
+
+
+def clean_name(text):
+    """A room name on one line: control characters and line breaks become single spaces."""
+    return " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", text).split())
 
 
 def index_of(names, value):
@@ -116,21 +141,20 @@ class Unit:
         s = self.state
 
         def num(key, names, offset=0):
-            v = s.get(key + "_num")
-            if isinstance(v, (int, float)) and not isinstance(v, bool):
+            v = number(s.get(key + "_num"))
+            if v is not None:
                 return int(v)
             i = index_of(names, s.get(key))
             return None if i is None else i + offset
 
         def val(key):
-            v = s.get(key)
-            return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+            return number(s.get(key))
 
         temp, hum = val("temperature"), val("humidity")
         t_avg, h_avg = val("temperature_avg"), val("humidity_avg")
         mode = num("operating_mode", MODES)
-        filt = s.get("filter_status_num")
-        if not isinstance(filt, (int, float)) or isinstance(filt, bool):
+        filt = number(s.get("filter_status_num"))
+        if filt is None:
             filt = index_of(FILTER, s.get("filters_status"))
         return {
             "online": 1 if self.online else 0,
@@ -224,17 +248,21 @@ class Gateway:
     def _handle(self, topic, text):
         if topic.startswith(self.discovery + "/"):
             try:
-                dev = (json.loads(text) or {}).get("device") or {}
+                data = json.loads(text)
             except ValueError:
+                return
+            dev = data.get("device") if isinstance(data, dict) else None
+            if not isinstance(dev, dict):
                 return
             ids = dev.get("identifiers")
             serial = ids[0] if isinstance(ids, list) and ids else None
             name = dev.get("name")
-            if isinstance(serial, str) and isinstance(name, str) and name.strip():
+            name = clean_name(name) if isinstance(name, str) else ""
+            if isinstance(serial, str) and name:
                 with self.lock:
-                    self.names[serial] = name.strip()
+                    self.names[serial] = name
                     if serial in self.units:
-                        self.units[serial].name = name.strip()
+                        self.units[serial].name = name
             return
         parts = topic[len(self.prefix) + 1:].split("/")
         if len(parts) != 2:
@@ -249,7 +277,7 @@ class Gateway:
             if serial == "neuracell":
                 if what in ("state", "addon_state"):
                     try:
-                        data = json.loads(text)
+                        data = clean_json(json.loads(text))
                     except ValueError:
                         return
                     if isinstance(data, dict):
@@ -261,7 +289,7 @@ class Gateway:
                 return
             elif what == "state":
                 try:
-                    data = json.loads(text)
+                    data = clean_json(json.loads(text))
                 except ValueError:
                     return
                 if not isinstance(data, dict) or "operating_mode" not in data:
@@ -281,7 +309,7 @@ class Gateway:
                     data = json.loads(text)
                 except ValueError:
                     return
-                m = re.search(r"\(([A-Za-z0-9_-]{4,40})\)\s*$", str((data or {}).get("zone_master") or ""))
+                m = re.search(r"\(([A-Za-z0-9_-]{4,40})\)\s*$", str((data if isinstance(data, dict) else {}).get("zone_master") or ""))
                 self.unit(serial).zone_master = m.group(1) if m else None
         if changed is not None:
             for fn in list(self.listeners):
@@ -303,7 +331,7 @@ class Gateway:
         return {
             "radon_protection": flag("radon_protection", "radonProtectionActive"),
             "dewpoint_block": flag("dewpoint_block", "ventilationBlockedDewpoint"),
-            "radon": radon if isinstance(radon, (int, float)) and not isinstance(radon, bool) else None,
+            "radon": number(radon),
         }
 
     # ----- Commands ---------------------------------------------------------
@@ -472,6 +500,11 @@ class Gateway:
         s = re.sub(r"[^A-Za-z0-9]+", "_", text.encode("ascii", "ignore").decode() or "Unit").strip("_")
         return s or "Unit"
 
+    @staticmethod
+    def oh_text(text):
+        """A text inside the double quotes of an openHAB file."""
+        return str(text).replace("\\", "/").replace('"', "'")
+
     def oh_units(self):
         """(unit, item prefix) with item names that stay unique."""
         used, out = set(), []
@@ -488,14 +521,14 @@ class Gateway:
         rows = ["// Ambientika Gateway %s - openHAB things, generated %s" % (VERSION, time.strftime("%Y-%m-%d %H:%M")),
                 "// Needs the MQTT binding and the JSONPath transformation.",
                 'Bridge mqtt:broker:ambientika "Ambientika MQTT" [ host="%s", port=%d, secure=false%s ] {' % (
-                    broker_host, self.mqtt_port,
-                    (', username="%s", password="%s"' % (env("MQTT_USER"), "CHANGE_ME")) if env("MQTT_USER") else "")]
+                    self.oh_text(broker_host), self.mqtt_port,
+                    (', username="%s", password="%s"' % (self.oh_text(env("MQTT_USER")), "CHANGE_ME")) if env("MQTT_USER") else "")]
         for u, _ in self.oh_units():
             s = "%s/%s" % (p, u.serial)
             st = 'stateTopic="%s/state", transformationPattern="JSONPATH:$.%%s"' % s
             rows += [
                 '    Thing topic %s "Ambientika %s" [ availabilityTopic="%s/availability", payloadAvailable="online", payloadNotAvailable="offline" ] {' % (
-                    u.serial, u.label.replace('"', "'"), s),
+                    u.serial, self.oh_text(u.label), s),
                 "    Channels:",
                 '        Type string : operating_mode "%s" [ %s, commandTopic="%s/set/operating_mode", allowedStates="%s" ]' % (
                     t["mode"], st % "operating_mode", s, ",".join(MODES)),
@@ -521,7 +554,7 @@ class Gateway:
         rows = ["// Ambientika Gateway %s - openHAB items" % VERSION, "Group gAmbientika \"Ambientika\" <fan>", ""]
         for u, n in self.oh_units():
             ch = '{ channel="mqtt:topic:ambientika:%s:%%s" }' % u.serial
-            lab = u.label.replace('"', "'")
+            lab = self.oh_text(u.label)
             rows += [
                 'String %s_Mode "%s %s [%%s]" <fan> (gAmbientika) %s' % (n, lab, t["mode"], ch % "operating_mode"),
                 'String %s_Fan "%s %s [%%s]" <fan> (gAmbientika) %s' % (n, lab, t["fan"], ch % "fan_speed"),
@@ -542,7 +575,7 @@ class Gateway:
         rows = ["// Ambientika Gateway %s - openHAB sitemap" % VERSION, 'sitemap ambientika label="Ambientika" {']
         for u, n in self.oh_units():
             rows += [
-                '    Frame label="%s" {' % u.label.replace('"', "'"),
+                '    Frame label="%s" {' % self.oh_text(u.label),
                 "        Selection item=%s_Mode mappings=[%s]" % (n, ", ".join('%s="%s"' % (m, m) for m in MODES)),
                 '        Switch item=%s_Fan mappings=[Low="1", Medium="2", High="3"]' % n,
                 "        Text item=%s_Temperature" % n,
@@ -658,7 +691,8 @@ class Handler(BaseHTTPRequestHandler):
                 user, _, pw = base64.b64decode(head[6:]).decode("utf-8").partition(":")
             except Exception:
                 user = pw = ""
-            if user == gw.http_user and pw == gw.http_password:
+            if hmac.compare_digest(user.encode("utf-8"), gw.http_user.encode("utf-8")) and \
+                    hmac.compare_digest(pw.encode("utf-8"), gw.http_password.encode("utf-8")):
                 return True
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="Ambientika Gateway"')
@@ -751,6 +785,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, "not found\n")
             if path[0] == "openhab" and len(path) == 2:
                 broker = (query.get("broker") or [""])[0] or env("MQTT_PUBLIC_HOST")
+                if not re.match(r"^[A-Za-z0-9._\-\[\]:]{1,253}$", broker or ""):      # a host name or an IP address, nothing else
+                    broker = ""
                 if not broker:
                     # the address openHAB reaches the broker at: its IP address when one is
                     # configured, otherwise the host this page was opened with
@@ -783,10 +819,16 @@ def main():
              gw.prefix, gw.http_port)
     if truthy(env("KNX_ENABLED", "false")):
         from knx_link import KnxLink
-        gw.knx = KnxLink(gw)
-        gw.knx.start()
+        try:
+            gw.knx = KnxLink(gw)
+            gw.knx.start()
+        except ValueError as exc:
+            log.error("KNX: %s - KNX stays switched off", exc)
+            gw.knx = None
     gw.start_mqtt()
     Handler.gw = gw
+    # a Miniserver asks for all units at the same moment: room for that many waiting connections
+    ThreadingHTTPServer.request_queue_size = 128
     httpd = ThreadingHTTPServer(("0.0.0.0", gw.http_port), Handler)
     httpd.daemon_threads = True
 
